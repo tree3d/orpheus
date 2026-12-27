@@ -2,7 +2,7 @@
 import type { Progress, Tune } from '~/utils/types'
 import { api, messageOf } from '~/utils/api'
 import { barCount } from '~/utils/time'
-import { felt, keyName, originName, plural } from '~/utils/words'
+import { felt, keyName, originName, plural, tuning, tuningNote } from '~/utils/words'
 
 const TABS = [
   { id: 'practice', name: 'Practice' },
@@ -66,16 +66,20 @@ useHead({ title: () => (tune.value ? `${tune.value.title}, Orpheus` : 'Orpheus')
             <button v-for="t in TABS" :key="t.id" type="button" role="tab" class="choice" :aria-selected="tab === t.id" @click="tab = t.id">{{ t.name }}</button>
           </div>
         </div>
-        <div class="instruments" role="group" aria-label="Instrument">
-          <button v-for="i in instruments" :key="i.id" type="button" :aria-pressed="i.id === instrument.id" @click="chosen = i.id">
-            <img :src="`/art/instrument-${i.id}.webp`" alt="" />
-            <span>{{ i.name }}</span>
-          </button>
+        <div class="choose">
+          <div class="instruments" role="group" aria-label="Instrument">
+            <button v-for="i in instruments" :key="i.id" type="button" :aria-pressed="i.id === instrument.id" @click="chosen = i.id">
+              <img :src="`/art/instrument-${i.id}.webp`" alt="" />
+              <span class="kind">{{ i.name }}</span>
+              <span class="tuning">{{ tuning(i).join(' ') }}</span>
+            </button>
+          </div>
+          <p class="soft">{{ tuningNote(instrument) }}</p>
         </div>
       </div>
       <h1 class="print-title">{{ tune.title }}</h1>
 
-      <PracticeRoom v-if="tab === 'practice'" :tune="tune" :instrument="instrument" :progress="progress" :can-print="!!extras?.lilypond" @progress="progress = $event" />
+      <PracticeRoom v-if="tab === 'practice'" :tune="tune" :instrument="instrument" :progress="progress" :extras="extras" @progress="progress = $event" />
       <TuneWorkshop v-else-if="tab === 'workshop'" :tune="tune" :instrument="instrument" :has-progress="!!progress?.passes" @saved="tune = $event" @removed="router.push('/')" />
       <TuneRecordings v-else :tune="tune" :instrument="instrument" :instruments="instruments" :extras="extras" />
     </template>
@@ -105,11 +109,28 @@ useHead({ title: () => (tune.value ? `${tune.value.title}, Orpheus` : 'Orpheus')
   gap: 5px;
 }
 
+.choose p {
+  margin-top: 8px;
+  font-size: 0.92rem;
+}
+
 .instruments button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 92px;
   font-size: 0.86rem;
   font-weight: 500;
   line-height: 1.1;
+}
+
+.kind {
+  flex: 1;
+}
+
+.tuning {
+  margin-top: 4px;
+  white-space: nowrap;
 }
 
 .instruments img {
@@ -149,7 +170,7 @@ useHead({ title: () => (tune.value ? `${tune.value.title}, Orpheus` : 'Orpheus')
     grid-template-columns: 110px 1fr;
   }
 
-  .instruments {
+  .choose {
     grid-column: 1 / -1;
   }
 

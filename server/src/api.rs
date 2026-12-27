@@ -24,6 +24,7 @@ use tower_http::services::ServeFile;
 use crate::{
     abc,
     arrange::{self, Change},
+    band::Band,
     engrave::engrave,
     error::{AppError, Result},
     export,
@@ -168,6 +169,7 @@ async fn list_takes(State(app): Shared, Path(id): Path<String>) -> Result<Json<V
 #[derive(Deserialize)]
 struct TakeRequest {
     instrument: String,
+    background: Option<Band>,
     #[serde(default)]
     mood: String,
     seed: u64,
@@ -177,8 +179,11 @@ async fn start_take(State(app): Shared, Path(id): Path<String>, Body(ask): Body<
     if ask.mood.len() > 400 {
         return Err(AppError::bad("Describe the mood in a sentence or two."));
     }
+    if ask.background == Some(Band::Own) && ask.mood.trim().is_empty() {
+        return Err(AppError::bad("Say what the background should sound like."));
+    }
     let tune = app.library.tune(&id).await?;
-    let take = app.studio.start(tune, instrument::find(&ask.instrument)?, &ask.mood, ask.seed).await?;
+    let take = app.studio.start(tune, instrument::find(&ask.instrument)?, ask.background, &ask.mood, ask.seed).await?;
     Ok((StatusCode::ACCEPTED, Json(take)))
 }
 
@@ -281,6 +286,8 @@ struct StemRequest {
     #[serde(flatten)]
     on: OnInstrument,
     stem: Stem,
+    /// A recorded background to use as the backing.
+    background: Option<String>,
     /// 1 is full tempo.
     pace: f64,
 }
@@ -300,11 +307,17 @@ async fn make_stem(State(app): Shared, body: Bytes) -> Result<Response> {
         if !(0.25..=2.0).contains(&ask.pace) {
             return Err(AppError::bad("The pace must be between a quarter and double."));
         }
-        let made = tokio::task::spawn_blocking(move || {
-            let placed = room::place(&ask.on.tune, instrument, ask.on.hand);
-            Bytes::from(synth::wav(&stems::render(&placed.tune, instrument, &placed.places, ask.stem, ask.pace)))
-        });
-        let sound = made.await.map_err(|_| AppError::bad("This tune could not be turned into sound."))?;
+        let sound = if let (Stem::Backing, Some(take)) = (ask.stem, &ask.background) {
+            let (tune, _) = arrange::fit(&ask.on.tune, instrument);
+            Bytes::from(app.studio.background(take, &tune, ask.pace).await?)
+        } else {
+            let made = tokio::task::spawn_blocking(move || {
+                let placed = room::place(&ask.on.tune, instrument, ask.on.hand);
+                let sound = stems::render(&placed.tune, instrument, &placed.places, ask.stem, ask.pace);
+                Bytes::from(synth::wav(&[sound], synth::RATE as u32))
+            });
+            made.await.map_err(|_| AppError::bad("This tune could not be turned into sound."))?
+        };
         app.sounds.lock().await.keep(key, sound.clone());
         sound
     };

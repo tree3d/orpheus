@@ -1,10 +1,28 @@
+<script setup lang="ts">
+const route = useRoute()
+// A link to the page you are on goes nowhere, so there these scroll instead.
+const tunes = computed(() => (route.path === '/' ? route.fullPath : '/#tunes'))
+
+function behavior(): ScrollBehavior {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+}
+
+function toTunes() {
+  if (route.path === '/') document.getElementById('tunes')?.scrollIntoView({ behavior: behavior() })
+}
+
+function toTop() {
+  if (route.fullPath === '/') window.scrollTo({ top: 0, behavior: behavior() })
+}
+</script>
+
 <template>
   <div>
     <header class="bar on-lapis no-print">
       <div class="wrap">
-        <NuxtLink to="/" class="name lettering">Orpheus</NuxtLink>
+        <NuxtLink to="/" class="name lettering" @click="toTop">Orpheus</NuxtLink>
         <nav aria-label="Main">
-          <NuxtLink to="/"><img src="/art/icon-library.webp" alt="" />Tunes</NuxtLink>
+          <NuxtLink :to="tunes" @click="toTunes"><img src="/art/icon-library.webp" alt="" />Tunes</NuxtLink>
           <NuxtLink to="/compose"><img src="/art/icon-compose.webp" alt="" />Compose</NuxtLink>
         </nav>
       </div>

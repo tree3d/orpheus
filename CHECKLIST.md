@@ -4,7 +4,7 @@ The live state of the build, kept so that anyone can stop it or take it over at 
 
 **Marks:** `[x]` done and checked · `[~]` started, not finished or not checked · `[ ]` not started
 
-**Last updated:** 2026-12-27, recordings come out plucked instead of bowed
+**Last updated:** 2026-12-27, small fixes from the owner's first use
 **Working on now:** nothing. Next: the owner listens and plays, then see "What could come next"
 Nothing has been pushed.
 
@@ -81,7 +81,7 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 ## 2. Rust server (`server`)
 
 `cargo run` serves `http://127.0.0.1:5758`. Settings: `ORPHEUS_PORT`, `ORPHEUS_DATA`, `ORPHEUS_WEB`,
-`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 37 tests pass, clippy is clean.
+`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 43 tests pass, clippy is clean.
 
 **Core**
 - [x] Tune model: fractions, sections, repeats, endings, validation (`tune.rs`, `time.rs`, `theory.rs`)
@@ -108,6 +108,10 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 - [x] Take checker, tried on the owner's four real recordings: it found the known 1% fast backing and the clipping,
       and called a mismatched score Bad
 - [x] Time map from score to recording (`align.rs`)
+- [x] Backgrounds to practise over: chords without the melody (`band.rs`), finding the beat (`beat.rs`), and stretching
+  the recording onto the practice clock without changing its pitch (`stretch.rs`). It is served as the backing stem, so
+  the player needed nothing new. The check goes by the weakest four bars, and a band that loses the beat is tried again.
+  Bands with a good check landed within 10 ms of the click at full tempo and 25 ms at 60%, measured separately
 - [x] Plucked recordings: a solo version of the score for YuE2 (`solo.rs`), a check that finds a bow and when it
   comes in (`plucked.rs`), and playing on again from just before it (`takes.rs`). See "Learned about getting a plucked
   sound". The owner has not listened to the new recordings yet
@@ -122,22 +126,29 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 ## 3. Web app (`web`)
 
 `npm run dev` serves `http://127.0.0.1:5757` and passes `/api` on to the Rust server, which must be running too.
-`npm run build` makes the version the Rust server hands out. 10 unit tests pass, types are clean.
+`npm run build` makes the version the Rust server hands out. 11 unit tests pass, types are clean.
 Everything marked `[x]` was tried in headless Edge against the release build, with no console errors.
 
 - [x] Type and colour system (`assets/main.css`), API client (`utils/api.ts`), shared types (`utils/types.ts`)
 - [x] Bestiary controls (`StoneKey.vue`) and tile-laying medallions (`BeastMedallion.vue`)
 - [x] Library: the mosaic floor of tunes (`pages/index.vue`)
+- [x] "Tunes" scrolls to the tunes from any page, and the name at the top scrolls back up (`app.vue`)
+- [x] Tuning under every instrument, and a note with octaves, pairs and a high string for the chosen one (`words.ts`)
 - [x] Compose: sketches, YuE2 drafts (`pages/compose.vue`)
 - [~] Compose: pasted ABC and empty bars. The server side is tested; the two buttons were not pressed in a browser
 - [x] Tile view (`TileFloor.vue`) and score view, drawn by VexFlow (`ScoreView.vue`)
 - [x] Player: play, loop, count-in, tempo (`composables/usePlayer.ts`)
-- [~] Player: muting parts and jumping between tempos mid-tune work in code, but nobody has listened to them
+- [~] Player: jumping between tempos mid-tune works in code, but nobody has listened to it
+- [x] Play along with a recorded band: choose, record and delete (`PracticeBand.vue`)
+- [x] A volume slider under every part, down to mute (`PartKey.vue`). Measured: a muted part is silent
+- [~] The same **by ear**: nobody has listened yet, least of all to slowed-down drums, where hits may sound doubled
 - [x] Tempo ladder and bar-by-bar progress (`TempoLadder.vue`, `PracticeRoom.vue`)
 - [x] Microphone listening, allowing for ringing notes (`utils/hearing.ts`, `composables/useEar.ts`).
       Through a fake browser microphone: right notes 8 of 8, two wrong notes both named, silence 0 of 8
 - [~] The same with a **real instrument in a real room**: not tried
 - [x] Practice suggestions: hard bars and missed bars
+- [x] The same pinned bar of keys in Practice, Workshop and Recordings (`DeckBar.vue`). In the Workshop it always shows
+  Save and Delete, and says when something isn't saved. Ctrl S, Ctrl Z and the space bar work there too
 - [x] Workshop: note editor and arranger (`TuneWorkshop.vue`, `NoteGrid.vue`)
 - [x] Recordings: render, check results, follow the cursor, jump by bar (`TuneRecordings.vue`)
 - [x] Phone width: no sideways overflow on library, practice or compose
@@ -176,6 +187,8 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 - Both mandolin pictures show 6 tuning pegs instead of 8.
 - The "Steady" check loses its place in slow tunes whose bars are nearly alike. A four-minute lullaby that kept time,
   one beat late, was marked as wandering by 6 seconds. The cursor that follows such a take can be off as well.
+- A background for the four-minute lullaby has not been made: other programs held most of the GPU, and tunes that long
+  need about 12 GB free. Strings can come out with a soft beat, and the page says so.
 - YuE2 gives no progress, so a recording only shows time elapsed.
 - The jig imports with 352 notes where the findings say 345. The ABC file really has 352; the findings counted the
   original note list.

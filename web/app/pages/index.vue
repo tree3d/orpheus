@@ -33,7 +33,7 @@ function progressOf(tune: ListedTune) {
       </div>
     </section>
 
-    <section class="wrap tunes" aria-labelledby="tunes-title">
+    <section id="tunes" class="wrap tunes" aria-labelledby="tunes-title">
       <h2 id="tunes-title">Your tunes</h2>
       <p v-if="trouble" class="trouble" role="alert">{{ trouble }}</p>
       <p v-else-if="tunes?.length === 0">No tunes yet. <NuxtLink to="/compose" class="link">Compose one</NuxtLink> or paste some ABC.</p>
@@ -104,6 +104,8 @@ h1 {
 }
 
 .tunes {
+  /* Tall enough to scroll to before the tunes have loaded, or when there are few. */
+  min-height: 100svh;
   padding-block: 40px 80px;
 }
 

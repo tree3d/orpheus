@@ -20,7 +20,8 @@ const nameOf = (id: string) => props.instruments.find((i) => i.id === id)?.name 
 
 async function refresh() {
   try {
-    takes.value = await api.takes(props.tune.id)
+    // Backgrounds live in the practice room, where they are played along to.
+    takes.value = (await api.takes(props.tune.id)).filter((t) => !t.background)
   } catch (e) {
     trouble.value = messageOf(e)
   }
@@ -152,19 +153,6 @@ function jump(bar: number) {
 
     <div v-if="open" class="on-lapis follow">
       <div class="wrap">
-        <label class="seek">
-          <span>{{ clock(time) }}</span>
-          <input
-            type="range"
-            min="0"
-            step="0.1"
-            :max="open.take.report?.seconds ?? 0"
-            :value="time"
-            aria-label="Place in the recording"
-            @input="sound!.currentTime = Number(($event.target as HTMLInputElement).value)"
-          />
-          <span>{{ clock(open.take.report?.seconds ?? 0) }}</span>
-        </label>
         <audio
           ref="sound"
           :key="open.take.id"
@@ -183,6 +171,26 @@ function jump(bar: number) {
         />
       </div>
     </div>
+
+    <DeckBar v-if="open">
+      <template #status>{{ nameOf(open.take.instrument) }}, take {{ open.take.seed }}</template>
+      <div class="group">
+        <StoneKey large :icon="playing ? 'pause' : 'play'" :label="playing ? 'Pause' : 'Play'" @click="listen(open.take)" />
+      </div>
+      <label class="seek">
+        <span>{{ clock(time) }}</span>
+        <input
+          type="range"
+          min="0"
+          step="0.1"
+          :max="open.take.report?.seconds ?? 0"
+          :value="time"
+          aria-label="Place in the recording"
+          @input="sound!.currentTime = Number(($event.target as HTMLInputElement).value)"
+        />
+        <span>{{ clock(open.take.report?.seconds ?? 0) }}</span>
+      </label>
+    </DeckBar>
   </section>
 </template>
 
@@ -276,15 +284,18 @@ form .field {
 }
 
 .follow {
-  padding-block: 22px 60px;
+  padding-block: 22px 30px;
 }
 
 .seek {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
+  flex: 1;
   gap: 16px;
-  margin-bottom: 6px;
+  align-self: center;
+  min-width: 210px;
+  max-width: 820px;
   font-weight: 700;
 }
 

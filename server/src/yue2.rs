@@ -27,7 +27,6 @@ use crate::{
     abc,
     error::{AppError, Result},
     instrument::Instrument,
-    theory::Mode,
     tune::{Origin, Tune},
 };
 
@@ -187,10 +186,7 @@ impl Yue2 {
 pub fn style(tune: &Tune, instrument: &Instrument, mood: &str) -> String {
     let beats = if tune.is_compound() { tune.tempo / 1.5 } else { tune.tempo };
     let speed = if beats < 76.0 { "slow" } else if beats < 116.0 { "moderate" } else { "lively" };
-    let mode = match tune.key.mode {
-        Mode::Major | Mode::Mixolydian => "major key",
-        Mode::Minor | Mode::Dorian => "minor key",
-    };
+    let mode = tune.key.mode.in_words();
     let mood = mood.trim();
     let mood = if mood.is_empty() { String::new() } else { format!("{mood}, ") };
     format!(

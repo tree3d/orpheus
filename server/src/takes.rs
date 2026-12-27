@@ -12,11 +12,14 @@ use tokio::{fs, sync::Mutex};
 use crate::{
     abc,
     align::align,
+    band::{self, Band},
+    beat,
     error::{AppError, Result},
     instrument::Instrument,
     library::{Library, now, read_folder, read_json, write_file, write_json},
     plucked,
     solo::solo,
+    stretch::stretch,
     time::to_f64,
     tune::Tune,
     yue2::{self, TOKENS_PER_SECOND, Yue2},
@@ -26,6 +29,8 @@ use crate::{
 const TRACE: f64 = 0.03;
 /// How often to have a take played again from where a bow came in, and for how long to go on trying.
 const RETRIES: u64 = 5;
+/// How often to try for a background that keeps time.
+const BACKGROUND_TRIES: u64 = 4;
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -34,6 +39,12 @@ pub struct Take {
     pub instrument: String,
     pub style: String,
     pub seed: u64,
+    /// Who plays, if this is a background to practise over and not the tune itself.
+    #[serde(default)]
+    pub background: Option<Band>,
+    /// What the player asked for, in their own words.
+    #[serde(default)]
+    pub mood: String,
     pub abc: String,
     /// The tune as it was when recorded, so later edits can't put the cursor out.
     pub tune: Tune,
@@ -79,6 +90,7 @@ pub enum Verdict {
 
 /// The name of the check for bowing.
 const PLUCKED: &str = "Plucked";
+const CLEAN: &str = "Clean";
 
 pub struct Studio {
     pub library: Arc<Library>,
@@ -109,15 +121,29 @@ impl Studio {
     }
 
     /// Starts a recording and returns at once; the take's status says how it is going.
-    pub async fn start(self: &Arc<Self>, tune: Tune, instrument: &'static Instrument, mood: &str, seed: u64) -> Result<Take> {
+    /// With a band it is a background: the same bars and chords without the melody.
+    pub async fn start(
+        self: &Arc<Self>,
+        tune: Tune,
+        instrument: &'static Instrument,
+        background: Option<Band>,
+        mood: &str,
+        seed: u64,
+    ) -> Result<Take> {
         let (fitted, _) = crate::arrange::fit(&tune, instrument);
+        let (style, score) = match background {
+            Some(band) => (band::style(&fitted, band, mood), band::score(&fitted)),
+            None => (yue2::style(&fitted, instrument, mood), solo(&fitted, instrument)),
+        };
         let created = now();
         let take = Take {
             id: format!("take-{created}"),
             instrument: instrument.id.clone(),
-            style: yue2::style(&fitted, instrument, mood),
+            style,
             seed,
-            abc: abc::write_for_yue2(&solo(&fitted, instrument)),
+            background,
+            mood: mood.trim().into(),
+            abc: abc::write_for_yue2(&score),
             tune: fitted,
             created,
             status: Status::Recording,
@@ -128,7 +154,11 @@ impl Studio {
         write_json(&self.library.take_path(&tune.id, &take.id, "json")?, &take).await?;
         let (studio, mut job) = (Arc::clone(self), take.clone());
         tokio::spawn(async move {
-            match studio.make(&tune.id, &job, instrument).await {
+            let made = match background {
+                Some(_) => studio.make_background(&tune.id, &job).await,
+                None => studio.make(&tune.id, &job, instrument).await,
+            };
+            match made {
                 Ok(report) => (job.status, job.report) = (Status::Ready, Some(report)),
                 Err(e) => job.status = Status::Failed { reason: e.message },
             }
@@ -183,6 +213,57 @@ impl Studio {
         Ok(report)
     }
 
+    /// Nothing is worse to practise with than a band that doesn't keep time, so that decides which try is kept.
+    async fn make_background(&self, tune: &str, take: &Take) -> Result<Report> {
+        let score = Arc::new(band::score(&take.tune));
+        let started = Instant::now();
+        let mut best: Option<((usize, f64), Vec<u8>, Report)> = None;
+        for again in 0..BACKGROUND_TRIES {
+            let performance = match self.yue2.record(&take.abc, &take.style, take.seed + again, length(&take.tune), &[]).await {
+                Ok(performance) => performance,
+                Err(e) if best.is_none() => return Err(e),
+                Err(_) => break,
+            };
+            self.library.tune(tune).await?;
+            let (score, flac) = (Arc::clone(&score), performance.flac);
+            let (report, pulse, flac) =
+                tokio::task::spawn_blocking(move || check_background(&score, &flac).map(|(r, p)| (r, p, flac)))
+                    .await
+                    .map_err(|_| AppError::upstream("The background arrived, but checking it failed."))??;
+            let faults = report.checks.iter().filter(|c| c.verdict != Verdict::Good && c.name != CLEAN).count();
+            if best.as_ref().is_none_or(|(least, ..)| (faults, -pulse) < *least) {
+                best = Some(((faults, -pulse), flac, report));
+            }
+            if faults == 0 || started.elapsed() >= PATIENCE {
+                break;
+            }
+        }
+        let (_, flac, report) = best.expect("the first try either gives a take or returns");
+        write_file(&self.library.take_path(tune, &take.id, "flac")?, &flac).await?;
+        Ok(report)
+    }
+
+    /// A background as a practice stem: on the same clock as the others, at any pace. `tune` is the tune as it is
+    /// being practised.
+    pub async fn background(&self, id: &str, tune: &Tune, pace: f64) -> Result<Vec<u8>> {
+        let take = self.take(&tune.id, id).await?;
+        let starts = take.report.as_ref().map(|r| r.bar_starts.clone()).unwrap_or_default();
+        if take.background.is_none() || take.status != Status::Ready || starts.len() < 2 {
+            return Err(AppError::bad("That background can't be played along to."));
+        }
+        if !same_ground(&take.tune, tune) {
+            return Err(AppError::bad("The tune has changed since that background was recorded. Record a new one."));
+        }
+        let flac = fs::read(self.library.take_path(&tune.id, id, "flac")?).await?;
+        let bar = to_f64(tune.bar_length()) * 60.0 / (tune.tempo * pace);
+        tokio::task::spawn_blocking(move || {
+            let sound = decode(&flac)?;
+            Ok(crate::synth::wav(&on_the_clock(&sound, &starts, bar), sound.rate))
+        })
+        .await
+        .map_err(|_| AppError::bad("That background could not be turned into sound."))?
+    }
+
     pub async fn judge(&self, tune: &str, id: &str, kept: Option<bool>) -> Result<Take> {
         let mut take = self.take(tune, id).await?;
         take.kept = kept;
@@ -204,6 +285,7 @@ impl Studio {
 }
 
 struct Sound {
+    channels: Vec<Vec<f32>>,
     mono: Vec<f32>,
     rate: u32,
     clipped: usize,
@@ -215,24 +297,92 @@ fn decode(flac: &[u8]) -> Result<Sound> {
     let info = reader.streaminfo();
     let channels = info.channels as usize;
     let full = (1i64 << (info.bits_per_sample - 1)) as f32;
-    let (mut mono, mut clipped) = (Vec::new(), 0);
-    let (mut sum, mut count) = (0f32, 0);
-    for sample in reader.samples() {
+    let (mut parts, mut clipped) = (vec![Vec::new(); channels], 0);
+    for (i, sample) in reader.samples().enumerate() {
         let x = sample.map_err(damaged)? as f32 / full;
         clipped += usize::from(x.abs() >= 0.9999);
-        sum += x;
-        count += 1;
-        if count == channels {
-            mono.push(sum / channels as f32);
-            (sum, count) = (0.0, 0);
-        }
+        parts[i % channels].push(x);
     }
-    Ok(Sound { mono, rate: info.sample_rate, clipped })
+    let mono = (0..parts[channels - 1].len()).map(|i| parts.iter().map(|c| c[i]).sum::<f32>() / channels as f32).collect();
+    Ok(Sound { channels: parts, mono, rate: info.sample_rate, clipped })
 }
 
 /// How many seconds a tune lasts, repeats included.
 fn length(tune: &Tune) -> f64 {
     to_f64(tune.bar_length()) * 60.0 / tune.tempo * tune.unfold().bars.len() as f64
+}
+
+/// What any recording has to get right.
+fn check_sound(sound: &Sound, wanted: f64) -> Vec<Check> {
+    let seconds = sound.mono.len() as f64 / f64::from(sound.rate);
+    let complete = if seconds < wanted * 0.92 {
+        (Verdict::Bad, format!("Stops after {seconds:.0} of about {wanted:.0} seconds."))
+    } else {
+        (Verdict::Good, format!("{seconds:.0} seconds, as the score asks."))
+    };
+    let clean = match sound.clipped {
+        0 => (Verdict::Good, "No distortion from clipping.".to_string()),
+        n if n < 500 => (Verdict::Doubtful, format!("{n} samples hit the ceiling. You may not hear it.")),
+        n => (Verdict::Bad, format!("{n} samples hit the ceiling, so it probably crackles.")),
+    };
+    [("Complete", complete), (CLEAN, clean)]
+        .map(|(name, (verdict, detail))| Check { name: name.into(), verdict, detail })
+        .into()
+}
+
+/// Checks a background, and says how clear its beat is.
+fn check_background(score: &Tune, flac: &[u8]) -> Result<(Report, f64)> {
+    let sound = decode(flac)?;
+    let seconds = sound.mono.len() as f64 / f64::from(sound.rate);
+    let mut checks = check_sound(&sound, length(score));
+    let found = align(score, &sound.mono, sound.rate);
+    let follows = found.as_ref().is_some_and(|f| f.likeness >= 0.5);
+    checks.push(Check {
+        name: "Chords".into(),
+        verdict: if follows { Verdict::Good } else { Verdict::Doubtful },
+        detail: if follows { "Follows the tune's chords." } else { "May not follow the tune's chords everywhere." }.into(),
+    });
+    let Some(found) = found else {
+        return Ok((Report { seconds, checks, bar_starts: vec![] }, 0.0));
+    };
+    let beat = beat::find(score, &found.bar_starts, &sound.mono, sound.rate);
+    let (verdict, detail) = match beat.pulse {
+        p if p > 0.5 => (Verdict::Good, "A clear beat to play to."),
+        p if p > 0.15 => (Verdict::Doubtful, "A soft beat. Add the click if you lose your place."),
+        _ => (Verdict::Bad, "Loses the beat somewhere, so it may not line up with the bars."),
+    };
+    checks.push(Check { name: "Beat".into(), verdict, detail: detail.into() });
+    Ok((Report { seconds, checks, bar_starts: beat.bar_starts }, beat.pulse))
+}
+
+/// Whether two versions of a tune have the same bars and chords, whatever the melody does and whichever octave it is in.
+fn same_ground(a: &Tune, b: &Tune) -> bool {
+    a.metre == b.metre && a.tempo == b.tempo && a.key == b.key && a.sections == b.sections && a.chords == b.chords
+}
+
+/// Lays a recording on the practice clock: `starts` are its bars, each to last `bar` seconds, after one empty bar.
+fn on_the_clock(sound: &Sound, starts: &[f64], bar: f64) -> Vec<Vec<f32>> {
+    let bars = starts.len() - 1;
+    let place = |at: f64| {
+        let played = at / bar - 1.0;
+        let index = (played.max(0.0) as usize).min(bars - 1);
+        // Before the first bar and after the last, time runs on as it does inside them.
+        starts[index] + (played - index as f64) * (starts[index + 1] - starts[index])
+    };
+    let mut out = stretch(&sound.channels, sound.rate, (bars + 1) as f64 * bar + 1.5, place);
+    let rate = f64::from(sound.rate);
+    let (lead, rise) = (((bar - 0.02) * rate) as usize, (0.015 * rate) as usize);
+    let samples = out.iter().map(Vec::len).sum::<usize>().max(1);
+    let power = (out.iter().flatten().map(|x| x * x).sum::<f32>() / samples as f32).sqrt();
+    let peak = out.iter().flatten().fold(0f32, |m, x| m.max(x.abs()));
+    // As loud as the synth's own backing, so that the melody stays on top.
+    let gain = (0.09 / power.max(1e-4)).min(0.8 / peak.max(1e-4));
+    for channel in &mut out {
+        for (i, x) in channel.iter_mut().enumerate() {
+            *x *= gain * (i.saturating_sub(lead) as f32 / rise as f32).min(1.0);
+        }
+    }
+    out
 }
 
 struct Bowing {
@@ -248,22 +398,8 @@ fn check(tune: &Tune, flac: &[u8]) -> Result<(Report, Bowing)> {
     let seconds = sound.mono.len() as f64 / f64::from(sound.rate);
     let played = tune.unfold();
     let wanted = length(tune);
-    let mut checks = Vec::new();
+    let mut checks = check_sound(&sound, wanted);
     let mut add = |name: &str, verdict, detail: String| checks.push(Check { name: name.into(), verdict, detail });
-
-    let (verdict, detail) = if seconds < wanted * 0.92 {
-        (Verdict::Bad, format!("Stops after {seconds:.0} of about {wanted:.0} seconds."))
-    } else {
-        (Verdict::Good, format!("{seconds:.0} seconds, as the score asks."))
-    };
-    add("Complete", verdict, detail);
-
-    let (verdict, detail) = match sound.clipped {
-        0 => (Verdict::Good, "No distortion from clipping.".to_string()),
-        n if n < 500 => (Verdict::Doubtful, format!("{n} samples hit the ceiling. You may not hear it.")),
-        n => (Verdict::Bad, format!("{n} samples hit the ceiling, so it probably crackles.")),
-    };
-    add("Clean", verdict, detail);
 
     let found = align(tune, &sound.mono, sound.rate);
     let mut bar_starts = Vec::new();
@@ -348,6 +484,19 @@ mod tests {
         let sound = decode(&flac).unwrap();
         println!("likeness {:?}", align(&tune, &sound.mono, sound.rate).map(|a| a.likeness));
         let (report, _) = check(&tune, &flac).unwrap();
+        for c in &report.checks {
+            println!("{:?} {}: {}", c.verdict, c.name, c.detail);
+        }
+    }
+
+    /// The same for a background: `TAKE_JSON=x.json TAKE_FLAC=x.flac cargo test real_background -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs a recording"]
+    fn real_background() {
+        let take: Take = serde_json::from_slice(&std::fs::read(std::env::var("TAKE_JSON").unwrap()).unwrap()).unwrap();
+        let flac = std::fs::read(std::env::var("TAKE_FLAC").unwrap()).unwrap();
+        let (report, pulse) = check_background(&band::score(&take.tune), &flac).unwrap();
+        println!("pulse {pulse:.2}");
         for c in &report.checks {
             println!("{:?} {}: {}", c.verdict, c.name, c.detail);
         }

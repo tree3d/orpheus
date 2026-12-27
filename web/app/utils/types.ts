@@ -64,8 +64,11 @@ export interface ListedTune extends Tune {
 export interface Instrument {
   id: string
   name: string
+  /** Open strings as they sound, string 1 first. */
   strings: number[]
   string_names: string[]
+  /** `double_course`: the strings come in pairs. */
+  voice: { double_course: boolean }
 }
 
 export interface Place {
@@ -116,11 +119,17 @@ export interface Room {
   hard_bars: { bar: number; reason: string }[]
 }
 
+/** Who plays a background. `own` is whatever the player describes. */
+export type Band = 'session' | 'strings' | 'cafe' | 'night' | 'film' | 'own'
+
 export interface Take {
   id: string
   instrument: string
   style: string
   seed: number
+  /** Set when this is a background to practise over instead of the tune itself. */
+  background: Band | null
+  mood: string
   tune: Tune
   created: number
   status: { state: 'recording' } | { state: 'ready' } | { state: 'failed'; reason: string }

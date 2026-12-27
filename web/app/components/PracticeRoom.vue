@@ -1,24 +1,37 @@
 <script setup lang="ts">
-import type { Hand, Instrument, PlayedNote, Progress, Room, Tune } from '~/utils/types'
+import type { Extras, Hand, Instrument, PlayedNote, Progress, Room, StemName, Tune } from '~/utils/types'
 import { api, messageOf } from '~/utils/api'
 import { Listener } from '~/utils/hearing'
 import { playedRange, type BarRange } from '~/utils/range'
 import { chordName, felt, plural } from '~/utils/words'
 
-const props = defineProps<{ tune: Tune; instrument: Instrument; progress: Progress | null; canPrint: boolean }>()
+const props = defineProps<{ tune: Tune; instrument: Instrument; progress: Progress | null; extras: Extras | null }>()
 const emit = defineEmits<{ progress: [progress: Progress] }>()
 
-const player = usePlayer()
+const player = usePlayer({ mixer: true })
 const ear = useEar()
 const room = shallowRef<Room | null>(null)
 const trouble = ref('')
 const view = useLocalStorage<'tiles' | 'score'>('orpheus-view', 'tiles')
 const hand = useLocalStorage<Hand>('orpheus-hand', 'free')
+const canPrint = computed(() => !!props.extras?.lilypond)
+const background = ref<string>()
 const picked = ref<BarRange | null>(null)
 const missed = ref(new Set<number>())
 /** The last complete pass, waiting for the player's own verdict. */
 const unjudged = ref<{ bars: number[]; pace: number } | null>(null)
 const verdict = ref('')
+
+const parts = computed(() =>
+  (
+    [
+      { stem: 'melody', label: 'Melody', hint: 'Hear the melody, or mute it to play it yourself (M)' },
+      { stem: 'harmony', label: 'Harmony', hint: 'Hear the second voice' },
+      { stem: 'backing', label: 'Backing', hint: 'Hear the backing (B)' },
+      { stem: 'click', label: 'Click', hint: 'Hear the beat all the way through (K)' },
+    ] satisfies { stem: StemName; label: string; hint: string }[]
+  ).filter((p) => p.stem !== 'harmony' || room.value?.tune.harmony.length),
+)
 
 const barsText = (range: BarRange) => (range.from === range.to ? `Bar ${range.from + 1}` : `Bars ${range.from + 1} to ${range.to + 1}`)
 
@@ -31,7 +44,7 @@ async function open() {
     const next = await api.room(on)
     if (mine !== opening) return
     room.value = next
-    player.load(on, next.playing)
+    player.load({ ...on, background: background.value }, next.playing)
     missed.value = new Set()
     unjudged.value = null
     verdict.value = ''
@@ -41,6 +54,7 @@ async function open() {
   }
 }
 watch([() => props.tune, () => props.instrument.id, hand], open, { immediate: true })
+watch(background, (id) => player.setBackground(id))
 
 function applyRange() {
   if (!room.value) return
@@ -86,17 +100,22 @@ function setPace(pace: number) {
 
 let listener: Listener | null = null
 let listeningFrom = -1
+let melodyBefore = true
 
 async function toggleEar() {
   if (ear.state.open) {
     ear.close()
-    player.state.parts.melody = true
+    player.state.parts.melody = melodyBefore
     listener = null
     return
   }
   // The melody would be graded instead of the player if it came out of the speakers.
+  melodyBefore = player.state.parts.melody
   if (await ear.open()) player.state.parts.melody = false
 }
+onBeforeUnmount(() => {
+  if (ear.state.open) player.state.parts.melody = melodyBefore
+})
 
 function notesOf(from: number, to: number): PlayedNote[] {
   const { bar_length, notes } = room.value!.playing
@@ -201,8 +220,10 @@ const status = computed(() => {
 function onKey(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey) return
   const target = event.target as HTMLElement
-  if (target.closest('input, textarea, select')) return
   const key = event.key.toLowerCase()
+  // A slider only needs the arrows, so the rest still works right after setting a volume.
+  const slider = target.matches('input[type=range]') && !key.startsWith('arrow')
+  if (target.closest('input, textarea, select') && !slider) return
   if (key === ' ' && target.closest('button, a, [role=tab]')) return
   const actions: Record<string, () => void> = {
     ' ': togglePlay,
@@ -261,6 +282,17 @@ async function savePdf() {
       </button>
     </div>
 
+    <PracticeBand
+      v-if="room"
+      v-model:background="background"
+      class="no-print"
+      :tune="tune"
+      :fitted="room.tune"
+      :instrument="instrument"
+      :extras="extras"
+      @chosen="player.state.parts.backing = true"
+    />
+
     <p v-if="trouble" class="wrap"><span class="trouble" role="alert">{{ trouble }}</span></p>
 
     <div v-if="room" class="stage on-lapis" :class="{ paper: view === 'score' }">
@@ -295,43 +327,46 @@ async function savePdf() {
       </div>
     </div>
 
-    <div v-if="room" class="deck on-lapis no-print">
-      <p class="status" role="status">
+    <DeckBar v-if="room">
+      <template #status>
         <span>{{ status }}</span>
         <span v-if="picked" class="range">
           {{ player.state.loop ? barsText(picked) : `From bar ${picked.from + 1}` }}
           <button type="button" class="link" @click="pick(null)">Whole tune</button>
         </span>
         <span v-else-if="!status">Press a bar to start there, or drag across a few.</span>
-      </p>
-      <div class="keys">
-        <div class="group">
-          <StoneKey
-            large
-            :icon="player.state.playing || player.state.loading ? 'pause' : 'play'"
-            :label="player.state.playing || player.state.loading ? 'Stop' : 'Play'"
-            hint="Play or stop (space)"
-            @click="togglePlay"
-          />
-          <StoneKey icon="loop" label="Loop" hint="Repeat the picked bars (L)" :pressed="player.state.loop" @click="toggleLoop" />
-        </div>
-        <TempoLadder :pace="player.state.pace" :bpm="felt(room.tune)" @pace="setPace" />
-        <div class="group" role="group" aria-label="Parts">
-          <StoneKey icon="melody" label="Melody" hint="Hear the melody (M)" :pressed="player.state.parts.melody" @click="player.state.parts.melody = !player.state.parts.melody" />
-          <StoneKey v-if="room.tune.harmony.length" icon="harmony" label="Harmony" :pressed="player.state.parts.harmony" @click="player.state.parts.harmony = !player.state.parts.harmony" />
-          <StoneKey icon="backing" label="Backing" hint="Hear the backing (B)" :pressed="player.state.parts.backing" @click="player.state.parts.backing = !player.state.parts.backing" />
-          <StoneKey icon="click" label="Click" hint="Hear the beat all the way through (K)" :pressed="player.state.parts.click" @click="player.state.parts.click = !player.state.parts.click" />
-        </div>
-        <div class="group">
-          <StoneKey icon="listen" label="Listen to me" hint="Mark the notes you miss, using the microphone" :pressed="ear.state.open" @click="toggleEar" />
-          <template v-if="!ear.state.open">
-            <StoneKey icon="clean" label="Clean pass" hint="That pass was right" :disabled="!unjudged" @click="judge(true)" />
-            <StoneKey icon="again" label="Again" hint="That pass needs more work" :disabled="!unjudged" @click="judge(false)" />
-          </template>
-          <p v-else class="tip">Wear headphones, so only you are heard.</p>
-        </div>
+      </template>
+      <div class="group">
+        <StoneKey
+          large
+          :icon="player.state.playing || player.state.loading ? 'pause' : 'play'"
+          :label="player.state.playing || player.state.loading ? 'Stop' : 'Play'"
+          hint="Play or stop (space)"
+          @click="togglePlay"
+        />
+        <StoneKey icon="loop" label="Loop" hint="Repeat the picked bars (L)" :pressed="player.state.loop" @click="toggleLoop" />
       </div>
-    </div>
+      <TempoLadder :pace="player.state.pace" :bpm="felt(room.tune)" @pace="setPace" />
+      <div class="group" role="group" aria-label="Parts">
+        <PartKey
+          v-for="part in parts"
+          :key="part.stem"
+          v-model:on="player.state.parts[part.stem]"
+          v-model:volume="player.state.volumes[part.stem]"
+          :icon="part.stem"
+          :label="part.label"
+          :hint="part.hint"
+        />
+      </div>
+      <div class="group">
+        <StoneKey icon="listen" label="Listen to me" hint="Mark the notes you miss, using the microphone" :pressed="ear.state.open" @click="toggleEar" />
+        <template v-if="!ear.state.open">
+          <StoneKey icon="clean" label="Clean pass" hint="That pass was right" :disabled="!unjudged" @click="judge(true)" />
+          <StoneKey icon="again" label="Again" hint="That pass needs more work" :disabled="!unjudged" @click="judge(false)" />
+        </template>
+        <p v-else class="tip">Wear headphones, so only you are heard.</p>
+      </div>
+    </DeckBar>
   </section>
 </template>
 
@@ -446,26 +481,6 @@ async function savePdf() {
   margin-top: 10px;
 }
 
-/* Always within reach, like the instrument itself. */
-.deck {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  padding: 8px var(--gutter) 12px;
-  background-color: var(--lapis-deep);
-  background-blend-mode: multiply;
-  box-shadow: 0 -4px 0 var(--gold);
-}
-
-.status {
-  display: flex;
-  justify-content: center;
-  gap: 18px;
-  min-height: 28px;
-  padding-bottom: 4px;
-  font-size: 0.98rem;
-}
-
 .range {
   color: var(--gold);
   font-weight: 700;
@@ -474,20 +489,6 @@ async function savePdf() {
 .range .link {
   margin-left: 10px;
   color: var(--stone-lit);
-}
-
-.keys {
-  display: flex;
-  justify-content: safe center;
-  gap: 26px;
-  overflow-x: auto;
-}
-
-.group {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
 }
 
 .tip {
@@ -511,11 +512,6 @@ async function savePdf() {
 
   .print {
     margin-left: 0;
-  }
-
-  .keys {
-    gap: 12px;
-    justify-content: start;
   }
 }
 

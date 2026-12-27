@@ -129,23 +129,24 @@ pub fn level_to(samples: &mut [f32], peak: f32) {
     }
 }
 
-pub fn wav(samples: &[f32]) -> Vec<u8> {
-    let bytes = samples.len() as u32 * 2;
-    let rate = RATE as u32;
+pub fn wav(channels: &[Vec<f32>], rate: u32) -> Vec<u8> {
+    let count = channels.len() as u16;
+    let samples = (0..channels[0].len()).flat_map(|i| channels.iter().map(move |c| c[i]));
+    let bytes = (channels[0].len() * channels.len()) as u32 * 2;
     let mut out = Vec::with_capacity(44 + bytes as usize);
     out.extend(b"RIFF");
     out.extend((36 + bytes).to_le_bytes());
     out.extend(b"WAVEfmt ");
     out.extend(16u32.to_le_bytes());
     out.extend(1u16.to_le_bytes()); // PCM
-    out.extend(1u16.to_le_bytes()); // one channel
+    out.extend(count.to_le_bytes());
     out.extend(rate.to_le_bytes());
-    out.extend((rate * 2).to_le_bytes());
-    out.extend(2u16.to_le_bytes());
+    out.extend((rate * 2 * u32::from(count)).to_le_bytes());
+    out.extend((2 * count).to_le_bytes());
     out.extend(16u16.to_le_bytes());
     out.extend(b"data");
     out.extend(bytes.to_le_bytes());
-    out.extend(samples.iter().flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()));
+    out.extend(samples.flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()));
     out
 }
 

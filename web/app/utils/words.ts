@@ -1,4 +1,4 @@
-import type { Key, ListedTune, Tune } from './types'
+import type { Instrument, Key, ListedTune, Tune } from './types'
 
 export const BEASTS = ['hare', 'fox', 'heron', 'stag', 'owl', 'tortoise', 'wolf', 'dolphin', 'lynx', 'hedgehog']
 
@@ -20,6 +20,19 @@ const FLATS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B�
 export const pitchName = (pitch: number, key: Key) => (signatureOf(key) < 0 ? FLATS : SHARPS)[pitch % 12]!
 
 export const chordName = (symbol: string) => symbol.replaceAll('#', '♯').replace(/([A-G])b/g, '$1♭')
+
+/** The open strings in the order players say them: the 1st string comes last. */
+export const tuning = (instrument: Instrument) => instrument.string_names.map(noteName).reverse()
+
+export function tuningNote(instrument: Instrument): string {
+  const strings = tuning(instrument).map((name, s) => ({ name, pitch: instrument.strings.at(-1 - s)! }))
+  const order = strings.map(({ name, pitch }) => `${name}${Math.floor(pitch / 12) - 1}`).join(' ')
+  const pairs = instrument.voice.double_course ? ', in pairs' : ''
+  // Most tunings only climb, so say so when one doesn't, or a player would tune that string an octave out.
+  const [first, second] = strings
+  const high = first!.pitch > second!.pitch ? ` High ${first!.name}, above the ${second!.name}.` : ''
+  return `Strings ${strings.length} to 1: ${order}${pairs}.${high}`
+}
 
 /** The tempo as a player counts it: dotted beats in 6/8, quarters otherwise. */
 export function felt(tune: Pick<Tune, 'metre' | 'tempo'>): number {

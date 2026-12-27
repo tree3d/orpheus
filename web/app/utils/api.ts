@@ -1,4 +1,4 @@
-import type { Change, Extras, Hand, Instrument, Key, ListedTune, Progress, Room, StemName, Take, Tune } from './types'
+import type { Band, Change, Extras, Hand, Instrument, Key, ListedTune, Progress, Room, StemName, Take, Tune } from './types'
 
 /** The server writes its errors for people, so pages can show `message` as it is. */
 export class ServerError extends Error {}
@@ -27,6 +27,8 @@ export interface OnInstrument {
   tune: Tune
   instrument: string
   hand: Hand
+  /** A recorded background that takes the place of the plain backing. */
+  background?: string
 }
 
 export const api = {
@@ -49,12 +51,13 @@ export const api = {
   arrange: (tune: Tune, change: Change) => json<Tune>('POST', '/arrange', { tune, change }),
 
   room: (on: OnInstrument) => json<Room>('POST', '/room', on),
-  stem: async (on: OnInstrument, stem: StemName, pace: number, signal?: AbortSignal) =>
-    (await call('POST', '/stem', { ...on, stem, pace }, signal)).arrayBuffer(),
+  stem: async ({ background, ...on }: OnInstrument, stem: StemName, pace: number, signal?: AbortSignal) =>
+    // Only the backing depends on the background. Saying so for the others would have them made again.
+    (await call('POST', '/stem', { ...on, stem, pace, background: stem === 'backing' ? background : undefined }, signal)).arrayBuffer(),
   file: async (on: OnInstrument, format: 'mid' | 'abc' | 'ly' | 'pdf') => (await call('POST', `/export/${format}`, on)).blob(),
 
   takes: (id: string) => json<Take[]>('GET', `/tunes/${id}/takes`),
-  record: (id: string, ask: { instrument: string; mood: string; seed: number }) => json<Take>('POST', `/tunes/${id}/takes`, ask),
+  record: (id: string, ask: { instrument: string; mood: string; seed: number; background?: Band }) => json<Take>('POST', `/tunes/${id}/takes`, ask),
   judge: (id: string, take: string, kept: boolean | null) => json<Take>('PATCH', `/tunes/${id}/takes/${take}`, { kept }),
   removeTake: (id: string, take: string) => call('DELETE', `/tunes/${id}/takes/${take}`),
   takeSound: (id: string, take: string) => `/api/tunes/${id}/takes/${take}/sound`,

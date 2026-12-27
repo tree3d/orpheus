@@ -60,8 +60,9 @@ def load():
         # For the same reason, making the sound of a four-minute tune took 19 GB. In blocks it takes 9, just as fast.
         nar.synthesize = functools.partial(nar.synthesize, query_chunk_size=512)
 
-    card = torch.cuda.get_device_properties(0).total_memory / GIB
-    budget = min(float(os.environ.get("ORPHEUS_YUE2_MEMORY") or 24), card)
+    # What other programs have taken is not ours to plan with.
+    free = torch.cuda.mem_get_info(0)[0] / GIB
+    budget = min(float(os.environ.get("ORPHEUS_YUE2_MEMORY") or 24), free)
     return YuE2Pipeline.from_pretrained(
         str(MODELS / "YuE2-3B"),
         vae=str(MODELS / "YuE2-Vae"),

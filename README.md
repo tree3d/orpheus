@@ -5,6 +5,7 @@ Make instrumental tunes and learn to play them, on octave mandolin, classical gu
 - **Compose.** Sketch four dance tunes at a time (no AI needed), describe one to YuE2, paste ABC, or start with empty bars.
 - **Practise.** Every note shows its string, fret and finger. Slow down, loop, count in, and mute any part.
 - **Be heard.** Play into the microphone, and Orpheus marks the notes it didn't hear.
+- **Play along.** Have a band recorded for a tune, from a folk session to a film score, and play the melody over it at any tempo.
 - **Climb.** Each clean pass raises the tempo. Bars played clean at full tempo are laid as tiles in the tune's mosaic.
 - **Rework.** Edit notes, transpose, simplify, ornament, harmonise, or turn a straight tune into a lilting one.
 - **Take away.** PDF, MIDI, ABC and LilyPond files.
@@ -56,6 +57,8 @@ computer. YuE2 runs entirely on your own machine, with no account or cloud servi
   the four-minute one. Slower cards take longer.
 - **Not tested.** Orpheus has only run YuE2 on Windows 11 with an RTX 5090. Linux is what YuE2's authors use. RTX 20
   cards may work. AMD, Intel and Apple GPUs don't work with this setup.
+- **Backgrounds.** "Play along with" in the practice room records a band that follows the tune's chords and leaves out the
+  melody. Orpheus finds the beat in it and puts it on the practice clock, so it keeps up with loops and slower tempos.
 - **Plucked, not bowed.** YuE2 likes to bring in a cello or fiddle. Orpheus gives it the tune the way a solo player would
   play it, picking the chord under long notes, and has a part that still sounds bowed played again. That can take
   several minutes for a long tune. The tune itself doesn't change.
@@ -86,7 +89,7 @@ YuE2 is licensed for **non-commercial use only** (CC BY-NC 4.0).
 | `ORPHEUS_LILYPOND` | `lilypond` on your `PATH` |
 | `ORPHEUS_YUE2_PYTHON` | the Python in `yue2/.venv` |
 | `ORPHEUS_YUE2_MODELS` | `yue2/models` |
-| `ORPHEUS_YUE2_MEMORY` | the card's memory in GB, at most 24. Set it lower to leave room for other programs |
+| `ORPHEUS_YUE2_MEMORY` | the GPU memory that is free when YuE2 starts, in GB, at most 24. Set it lower to leave more for other programs |
 
 ## How it fits together
 

@@ -39,8 +39,12 @@ function roomSound(ctx: AudioContext): AudioBuffer {
 /**
  * Plays a tune's stems together. The server renders each stem at the wanted pace on one shared clock, with a bar
  * of lead-in, so playing, looping and muting never drift apart.
+ *
+ * `mixer` is for a page where parts can be muted: it remembers how they were set. Elsewhere everything is heard.
  */
-export function usePlayer() {
+export function usePlayer({ mixer: hasMixer = false } = {}) {
+  const parts = { melody: true, harmony: true, backing: true, click: false }
+  const volumes = { melody: 1, harmony: 1, backing: 1, click: 1 }
   const state = reactive({
     playing: false,
     loading: false,
@@ -49,7 +53,9 @@ export function usePlayer() {
     pace: 100,
     loop: false,
     countIn: true,
-    parts: { melody: true, harmony: true, backing: true, click: false } as Record<StemName, boolean>,
+    // Kept while the app is open, so that a muted melody stays muted in the next tune.
+    parts: hasMixer ? useState<Record<StemName, boolean>>('parts', () => parts) : parts,
+    volumes: hasMixer ? useLocalStorage<Record<StemName, number>>('orpheus-volumes', volumes) : volumes,
   })
 
   let on: OnInstrument | null = null
@@ -63,6 +69,9 @@ export function usePlayer() {
   let request = 0
   let starting: AudioBufferSourceNode[] = []
   const finished = new Set<(pass: Pass) => void>()
+
+  // Ears hear loudness in proportions, so squaring makes the slider feel even.
+  const volume = (stem: StemName) => (state.parts[stem] ? state.volumes[stem] ** 2 : 0)
 
   function mixer() {
     if (gains) return gains
@@ -78,7 +87,7 @@ export function usePlayer() {
     gains = Object.fromEntries(
       STEMS.map((stem) => {
         const gain = ctx.createGain()
-        gain.gain.value = state.parts[stem] ? 1 : 0
+        gain.gain.value = volume(stem)
         gain.connect(out)
         if (stem !== 'click') gain.connect(space)
         return [stem, gain]
@@ -88,11 +97,11 @@ export function usePlayer() {
   }
 
   watch(
-    () => ({ ...state.parts }),
-    (parts) => {
+    () => STEMS.map(volume),
+    (volumes) => {
       if (!gains) return
       const now = audioClock().currentTime
-      for (const stem of STEMS) gains[stem].gain.setTargetAtTime(parts[stem] ? 1 : 0, now, 0.02)
+      for (const [i, stem] of STEMS.entries()) gains[stem].gain.setTargetAtTime(volumes[i]!, now, 0.02)
     },
   )
 
@@ -127,6 +136,23 @@ export function usePlayer() {
     room = playing
     range = { from: 0, to: playing.bars.length }
     state.error = ''
+  }
+
+  /** Changes what plays the backing. Music that is playing goes on from the same bar with the new one. */
+  function setBackground(background: string | undefined) {
+    if (!on || on.background === background) return
+    on = { ...on, background }
+    for (const key of [...buffers.keys()]) if (key.startsWith('backing ')) buffers.delete(key)
+    if (state.playing || state.loading) void resume()
+  }
+
+  /** Starts again from the bar we are in, without counting in. */
+  async function resume() {
+    const bar = Math.max(range.from, Math.floor((position() ?? 0) / room!.bar_length))
+    const counted = state.countIn
+    state.countIn = false
+    await play(Math.min(bar, range.to - 1))
+    state.countIn = counted
   }
 
   function startSound(sound: AudioBuffer, to: AudioNode, when: number, offset: number, seconds: number, ring: number) {
@@ -241,11 +267,7 @@ export function usePlayer() {
       if (state.loop) {
         ready = { pace, sounds }
       } else {
-        const bar = Math.max(range.from, Math.floor((position() ?? 0) / room.bar_length))
-        const counted = state.countIn
-        state.countIn = false
-        await play(Math.min(bar, range.to - 1))
-        state.countIn = counted
+        await resume()
       }
     } catch (e) {
       if (mine === request) state.error = messageOf(e)
@@ -261,7 +283,7 @@ export function usePlayer() {
     aborter.abort()
   })
 
-  return { state, load, play, stop, position, setRange, setPace, onPass }
+  return { state, load, play, stop, position, setRange, setPace, setBackground, onPass }
 }
 
 export type Player = ReturnType<typeof usePlayer>

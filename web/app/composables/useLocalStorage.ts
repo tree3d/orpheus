@@ -7,12 +7,16 @@ export function useLocalStorage<T>(key: string, initial: T): Ref<T> {
   } catch {
     // Private windows and damaged values: start from the default.
   }
-  watch(value, (next) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(next))
-    } catch {
-      // Not being able to remember a setting is no reason to stop.
-    }
-  })
+  watch(
+    value,
+    (next) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(next))
+      } catch {
+        // Not being able to remember a setting is no reason to stop.
+      }
+    },
+    { deep: true },
+  )
   return value
 }

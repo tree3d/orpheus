@@ -17,6 +17,7 @@ const step = ref(48)
 const trouble = ref('')
 const busy = ref(false)
 const removing = ref(false)
+const justSaved = ref(false)
 const notes = computed(() => toEdited(draft.value.melody))
 const changed = computed(() => JSON.stringify({ ...draft.value, updated: 0 }) !== JSON.stringify({ ...props.tune, updated: 0 }))
 const notesChanged = computed(
@@ -40,6 +41,7 @@ function set(next: Tune, label = '') {
   quiet = now
   draft.value = next
   trouble.value = ''
+  justSaved.value = removing.value = false
   player.stop()
 }
 watch(draft, (tune) => (changed.value ? sessionStorage.setItem(draftKey, JSON.stringify(tune)) : sessionStorage.removeItem(draftKey)))
@@ -91,18 +93,46 @@ async function togglePlay() {
 }
 
 async function save() {
+  if (!changed.value || busy.value) return
   busy.value = true
   try {
     const saved = await api.save(draft.value)
     undo.value = []
     draft.value = saved
     sessionStorage.removeItem(draftKey)
+    justSaved.value = true
     emit('saved', saved)
   } catch (e) {
     trouble.value = messageOf(e)
   } finally {
     busy.value = false
   }
+}
+
+function onKey(event: KeyboardEvent) {
+  const key = event.key.toLowerCase()
+  const target = event.target as HTMLElement
+  const typing = target.closest('input, textarea, select')
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+    if (key === 's') void save()
+    // While typing, Ctrl Z belongs to the text.
+    else if (key === 'z' && !typing) back()
+    else return
+  } else if (key === ' ' && !typing && !target.closest('button, a')) {
+    void togglePlay()
+  } else return
+  event.preventDefault()
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+
+const keep = useTemplateRef('keep')
+async function askToRemove() {
+  trouble.value = ''
+  removing.value = !removing.value
+  await nextTick()
+  // The safe answer gets the focus, so a stray Enter deletes nothing.
+  keep.value?.focus()
 }
 
 async function remove() {
@@ -146,52 +176,62 @@ async function take(format: 'mid' | 'abc' | 'ly') {
 
     <div class="on-lapis bench">
       <div class="wrap">
-        <div class="keys">
-          <div>
-            <StoneKey :icon="player.state.playing || player.state.loading ? 'pause' : 'play'" :label="player.state.playing || player.state.loading ? 'Stop' : 'Play'" @click="togglePlay" />
-          </div>
-          <div role="group" aria-label="Arrange">
-            <StoneKey icon="up" label="Higher" hint="Up one semitone" :disabled="busy" @click="arrange({ kind: 'transpose', semitones: 1 })" />
-            <StoneKey icon="down" label="Lower" hint="Down one semitone" :disabled="busy" @click="arrange({ kind: 'transpose', semitones: -1 })" />
-            <StoneKey icon="simplify" label="Simplify" hint="Keep only the stronger notes" :disabled="busy" @click="arrange({ kind: 'simplify' })" />
-            <StoneKey icon="ornament" label="Ornament" hint="Add turns and passing notes" :disabled="busy" @click="arrange({ kind: 'ornament' })" />
-            <StoneKey icon="harmony" label="Harmonise" hint="Write a second voice below the melody" :disabled="busy" @click="arrange({ kind: 'harmonise' })" />
-            <StoneKey icon="lilt" :label="draft.metre[1] === 8 ? 'Straighten' : 'Make it lilt'" hint="Swap between straight and lilting time" :disabled="busy" @click="arrange({ kind: 'lilt' })" />
-          </div>
-          <div role="group" aria-label="Take it away">
-            <StoneKey icon="download" label="MIDI" hint="Save a MIDI file" @click="take('mid')" />
-            <StoneKey icon="simplify" label="ABC" hint="Save as ABC notation" @click="take('abc')" />
-            <StoneKey icon="print" label="LilyPond" hint="Save the engraving source" @click="take('ly')" />
-          </div>
-        </div>
         <div class="lengths">
           <span id="length-name">New notes</span>
           <div class="choices" role="group" aria-labelledby="length-name">
             <button v-for="l in LENGTHS" :key="l.ticks" type="button" class="choice" :aria-pressed="step === l.ticks" @click="step = l.ticks">{{ l.name }}</button>
           </div>
           <button type="button" class="link" @click="addBars">Add four bars</button>
-          <button type="button" class="link" :disabled="!undo.length" @click="back">Undo</button>
         </div>
-        <p v-if="trouble || player.state.error" class="trouble" role="alert">{{ trouble || player.state.error }}</p>
         <NoteGrid :tune="draft" :notes="notes" :step="step" :position="player.position" @change="setNotes" @chords="(bar, text) => change('chords', setChords(draft, bar, text))" />
         <p class="soft help">Press to lay a note, drag to move it. Arrows nudge the picked note, Shift with left or right changes its length, Delete removes it.</p>
       </div>
     </div>
 
-    <div class="wrap ending">
-      <button type="button" class="act" :disabled="!changed || busy" @click="save"><img src="/art/icon-clean.webp" alt="" />Save changes</button>
-      <button v-if="changed" type="button" class="link" @click="set(tune)">Go back to the saved tune</button>
-      <p v-if="notesChanged && hasProgress" class="soft">The notes have changed, so saving starts this tune's practice progress again.</p>
-      <div class="remove">
-        <button v-if="!removing" type="button" class="link" @click="removing = true">Delete this tune</button>
-        <template v-else>
-          <img src="/art/icon-remove.webp" alt="" />
-          Its progress and recordings go too.
+    <DeckBar>
+      <template #status>
+        <span v-if="trouble || player.state.error" class="problem" role="alert">{{ trouble || player.state.error }}</span>
+        <template v-else-if="removing">
+          <b class="sure">Delete this tune?</b>
+          <span>Its progress and recordings go too, and there is no undo.</span>
           <button type="button" class="link" @click="remove">Delete it</button>
-          <button type="button" class="link" @click="removing = false">Keep it</button>
+          <button ref="keep" type="button" class="link" @click="removing = false">Keep it</button>
         </template>
+        <template v-else-if="changed">
+          <b class="unsaved">Not saved yet.</b>
+          <span v-if="notesChanged && hasProgress">The notes have changed, so saving starts this tune's practice progress again.</span>
+          <button type="button" class="link" @click="set(tune)">Go back to the saved tune</button>
+        </template>
+        <span v-else>{{ justSaved ? 'Saved.' : 'Everything is saved.' }}</span>
+      </template>
+      <div class="group">
+        <StoneKey
+          large
+          :icon="player.state.playing || player.state.loading ? 'pause' : 'play'"
+          :label="player.state.playing || player.state.loading ? 'Stop' : 'Play'"
+          hint="Play or stop (space)"
+          @click="togglePlay"
+        />
+        <StoneKey large icon="clean" label="Save" hint="Save your changes (Ctrl S)" :urgent="changed" :disabled="!changed || busy" @click="save" />
+        <StoneKey icon="again" label="Undo" hint="Take back the last change (Ctrl Z)" :disabled="!undo.length" @click="back" />
       </div>
-    </div>
+      <div class="group" role="group" aria-label="Arrange">
+        <StoneKey icon="up" label="Higher" hint="Up one semitone" :disabled="busy" @click="arrange({ kind: 'transpose', semitones: 1 })" />
+        <StoneKey icon="down" label="Lower" hint="Down one semitone" :disabled="busy" @click="arrange({ kind: 'transpose', semitones: -1 })" />
+        <StoneKey icon="simplify" label="Simplify" hint="Keep only the stronger notes" :disabled="busy" @click="arrange({ kind: 'simplify' })" />
+        <StoneKey icon="ornament" label="Ornament" hint="Add turns and passing notes" :disabled="busy" @click="arrange({ kind: 'ornament' })" />
+        <StoneKey icon="harmony" label="Harmonise" hint="Write a second voice below the melody" :disabled="busy" @click="arrange({ kind: 'harmonise' })" />
+        <StoneKey icon="lilt" :label="draft.metre[1] === 8 ? 'Straighten' : 'Make it lilt'" hint="Swap between straight and lilting time" :disabled="busy" @click="arrange({ kind: 'lilt' })" />
+      </div>
+      <div class="group" role="group" aria-label="Take it away">
+        <StoneKey icon="download" label="MIDI" hint="Save a MIDI file" @click="take('mid')" />
+        <StoneKey icon="simplify" label="ABC" hint="Save as ABC notation" @click="take('abc')" />
+        <StoneKey icon="print" label="LilyPond" hint="Save the engraving source" @click="take('ly')" />
+      </div>
+      <div class="group">
+        <StoneKey icon="remove" label="Delete" hint="Delete this tune. You are asked first" :pressed="removing || undefined" @click="askToRemove" />
+      </div>
+    </DeckBar>
   </section>
 </template>
 
@@ -220,18 +260,6 @@ async function take(format: 'mid' | 'abc' | 'ly') {
   padding-block: 20px 16px;
 }
 
-.keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 26px;
-}
-
-.keys > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
 .lengths {
   display: flex;
   flex-wrap: wrap;
@@ -248,12 +276,26 @@ async function take(format: 'mid' | 'abc' | 'ly') {
   background: var(--gold);
 }
 
-.lengths .link:disabled {
-  opacity: 0.45;
+/* The lengths are needed all the way down a tall grid. */
+@media (min-width: 900px) and (min-height: 700px) {
+  .lengths {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    margin-block: 0 14px;
+    padding-block: 10px;
+    background: var(--lapis-deep) url('/art/floor-lapis.svg');
+  }
 }
 
-.trouble {
-  margin-bottom: 12px;
+.unsaved {
+  color: var(--gold);
+}
+
+.problem {
+  padding-inline: 12px;
+  background: var(--stone-lit);
+  color: var(--ink);
 }
 
 .help {
@@ -261,22 +303,7 @@ async function take(format: 'mid' | 'abc' | 'ly') {
   font-size: 0.95rem;
 }
 
-.ending {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
-  padding-block: 22px 60px;
-}
-
-.remove {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-left: auto;
-}
-
-.remove img {
-  width: 44px;
+.sure {
+  color: var(--coral);
 }
 </style>

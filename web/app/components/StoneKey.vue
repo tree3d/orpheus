@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // A control: one animal on one pale stone, always with its name. A key that can be off goes grey and sinks.
-withDefaults(defineProps<{ icon: string; label: string; pressed?: boolean; hint?: string; disabled?: boolean; large?: boolean }>(), {
+withDefaults(defineProps<{ icon: string; label: string; pressed?: boolean; hint?: string; disabled?: boolean; large?: boolean; urgent?: boolean }>(), {
   // Without this Vue reads a missing `pressed` as false, and plain keys would look switched off.
   pressed: undefined,
 })
 </script>
 
 <template>
-  <button type="button" class="key" :class="{ large }" :aria-pressed="pressed" :title="hint" :disabled="disabled">
+  <button type="button" class="key" :class="{ large, urgent }" :aria-pressed="pressed" :title="hint" :disabled="disabled">
     <img :src="`/art/icon-${icon}.webp`" alt="" draggable="false" />
     <span>{{ label }}</span>
   </button>
@@ -65,6 +65,10 @@ withDefaults(defineProps<{ icon: string; label: string; pressed?: boolean; hint?
 .large img {
   width: 54px;
   height: 54px;
+}
+
+.urgent:not(:disabled) {
+  background: var(--gold);
 }
 
 .key[aria-pressed='true'] {

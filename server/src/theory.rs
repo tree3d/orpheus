@@ -15,6 +15,14 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// The word for YuE2, which only knows two kinds.
+    pub fn in_words(self) -> &'static str {
+        match self {
+            Mode::Major | Mode::Mixolydian => "major key",
+            Mode::Minor | Mode::Dorian => "minor key",
+        }
+    }
+
     /// Semitones of the seven scale steps above the tonic.
     pub fn steps(self) -> [i32; 7] {
         match self {
