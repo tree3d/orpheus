@@ -1,0 +1,12 @@
+{
+  "id": "octave-mandolin",
+  "name": "Octave mandolin",
+  "strings": [64, 57, 50, 43],
+  "string_names": ["E", "A", "D", "G"],
+  "max_fret": 14,
+  "span": 4,
+  "fingers": [1, 2, 3, 4, 4],
+  "written_octaves_up": 1,
+  "voice": { "ring": 4.2, "damping": 0.3, "brightness": 0.75, "pick_position": 0.13, "double_course": true, "body": [[160, 4.0, 2.5], [420, 3.0, 1.5], [3000, 4.0, 1.0]] },
+  "sounds_like": "octave mandolin lead melody, plucked double-course steel strings, crisp pick attack, bright ringing decay"
+}

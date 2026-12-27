@@ -1,0 +1,12 @@
+{
+  "id": "mandolin",
+  "name": "Mandolin",
+  "strings": [76, 69, 62, 55],
+  "string_names": ["E", "A", "D", "G"],
+  "max_fret": 14,
+  "span": 6,
+  "fingers": [1, 1, 2, 2, 3, 3, 4],
+  "written_octaves_up": 0,
+  "voice": { "ring": 2.6, "damping": 0.28, "brightness": 0.85, "pick_position": 0.12, "double_course": true, "body": [[220, 4.0, 2.5], [600, 3.0, 1.5], [3400, 4.0, 1.0]] },
+  "sounds_like": "mandolin lead melody, plucked double-course steel strings, crisp pick attack, short bright ringing decay"
+}

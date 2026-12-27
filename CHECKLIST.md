@@ -1,0 +1,172 @@
+# Orpheus: development checklist
+
+The live state of the build, kept so that anyone can stop it or take it over at any point.
+
+**Marks:** `[x]` done and checked · `[~]` started, not finished or not checked · `[ ]` not started
+
+**Last updated:** 2026-12-27, first version complete and tested in a browser
+**Working on now:** nothing. Next: the owner listens and plays, then see "What could come next"
+The first version is committed on `master`. Nothing has been pushed.
+
+---
+
+## Take over from here
+
+1. Read "What this is" and "Decisions" below. They explain the choices that are not visible in the code.
+2. Continue from the first item that is not `[x]`.
+3. When you finish an item, mark it, and update the three lines at the top.
+
+### Outside things it relies on
+
+| Thing | Where | Needed for | State |
+|---|---|---|---|
+| Image gateway | `http://127.0.0.1:3000` | Making pictures (build time only) | Running |
+| YuE2 through the same gateway | `/v1/music/*` | Optional: AI plans and recordings | Ready, RTX 5090 |
+| LilyPond | `PATH` or `ORPHEUS_LILYPOND` | Optional: PDF printing | **Not installed on this machine.** Tested with a temporary copy of 2.26.0 |
+| Node 24, Rust 1.99 | installed | Building | OK |
+
+The app must work without any of the optional ones.
+
+---
+
+## What this is
+
+An app to **create and learn instrumental music** on plucked instruments. A Rust server holds all the musical logic;
+a Nuxt app is the face.
+
+**The look:** Roman "Orpheus mosaics" show Orpheus surrounded by the animals he charmed. The whole UI is that mosaic.
+Notes are tesserae laid on strings. Controls are a bestiary instead of the usual icon set (tortoise = slower,
+hare = faster, ouroboros = loop, octopus = ink a PDF), and every one also has a text label. Learning a tune lays the
+tiles of its animal, bar by bar.
+
+## Decisions
+
+| Decision | Why |
+|---|---|
+| The tune's note list is the only source of truth; score, tab, audio, MIDI and ABC all derive from it | Finding 1: it is why they agree note for note |
+| Times are exact fractions of a quarter note, sent as strings such as `"3/2"` | Bar arithmetic can't drift; triplets survive |
+| Tunes store repeats folded, and the server unfolds them for sound | Print folded, play unfolded |
+| Practice audio is synthesised in Rust as separate stems on one clock | Any tempo, loop or mute is just another render |
+| YuE2 sits behind a small optional adapter; none of its code or weights are in this repo | CC BY-NC 4.0; see findings section 6 |
+| ABC reader and writer are our own | Same licence reason |
+| Tunes, takes and progress are plain files, not a database | Easy to read, copy and share |
+| Tile colour means the fretting finger | The colour teaches something |
+| Pictures use `gpt-image-2.5-sunburst-2026-09-08` | The pinned Sunburst snapshot in the gateway |
+| Nuxt runs as a client-only app that the Rust server can also serve | One process to run once built |
+
+### Learned about YuE2's ABC (from two live plans, seeds 7 and 8)
+
+- Music comes in blocks of up to 4 bars, alternating `V: Vocal` and `V: Ins`.
+- `Z`, `Z3`, `Z4` are whole-bar rests. A tie is a trailing `-`, and can cross a block.
+- The melody moves between voices: often `Vocal` in verses and `Ins` in intros. The reader must merge them.
+- Chord symbols can come mid-bar (`z24"Dm"z8`).
+- The metre can change mid-tune (`M:3/8` for one bar), and sections can be any length.
+
+---
+
+## 1. Pictures (`tools/assets`)
+
+Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/raw` (not in git, 1 paid call each).
+
+- [x] Prompt manifest and generator script (`manifest.mjs`, `generate.mjs`, `slice.mjs`)
+- [x] Control icons, 24 in two sheets, cut out by shape. **Dark ones vanish on blue, so always show them on pale stone**
+- [x] Orpheus frieze for the library page. The left third is empty on purpose, for the title
+- [x] Ten animal medallions
+- [x] Four instruments. Known flaw: both mandolins have 6 tuning pegs, not 8
+- [x] Favicon (the songbird control)
+- [x] Every picture looked at by eye
+
+## 2. Rust server (`server`)
+
+`cargo run` serves `http://127.0.0.1:5758`. Settings: `ORPHEUS_PORT`, `ORPHEUS_DATA`, `ORPHEUS_WEB`,
+`ORPHEUS_GATEWAY`, `ORPHEUS_LILYPOND`. 34 tests pass, clippy is clean.
+
+**Core**
+- [x] Tune model: fractions, sections, repeats, endings, validation (`tune.rs`, `time.rs`, `theory.rs`)
+- [x] Instrument profiles, one JSON file each: classical guitar, octave mandolin, mandolin, ukulele (`instruments/`)
+- [x] Fingering search, with a "stay in first position" option (`fingering.rs`). No player has reviewed it
+- [x] Chord shapes worked out per tuning (`instrument.rs`)
+- [x] Engraving data: note values, ties, triplets, spelling (`engrave.rs`)
+
+**Making music**
+- [x] Sketch composer: seeded, no AI model needed (`sketch.rs`)
+- [x] Arranger: transpose, simplify, ornament, harmony line, straight to lilting (`arrange.rs`)
+- [x] ABC writer for YuE2, reader for YuE2 and ordinary folk ABC (`abc/`)
+
+**Sound and files**
+- [x] Plucked-string synth, stems: melody, harmony, backing, click (`synth.rs`, `stems.rs`). Within 3 cents
+- [x] MIDI export (`export.rs`)
+- [x] LilyPond source and PDF: six tunes engraved cleanly with 2.26.0, PDF saved from the browser
+
+**YuE2 (optional)**
+- [x] Gateway adapter (`yue2.rs`): health, plan and render all tried live
+- [x] Recordings stored with their style, seed and ABC (`takes.rs`). One real take of The Kesh made and checked
+- [x] Take checker, tried on the owner's four real recordings: it found the known 1% fast backing and the clipping,
+      and called a mismatched score Bad
+- [x] Time map from score to recording (`align.rs`)
+
+**Service**
+- [x] Library, takes and progress stored as files (`library.rs`)
+- [x] HTTP API (`api.rs`), tried live
+- [x] Starter tunes, five, all traditional or long out of copyright (`starters/`)
+- [x] Serves the built web app
+- [x] Tests pass, no compiler or clippy warnings
+
+## 3. Web app (`web`)
+
+`npm run dev` serves `http://127.0.0.1:5757` and passes `/api` on to the Rust server, which must be running too.
+`npm run build` makes the version the Rust server hands out. 10 unit tests pass, types are clean.
+Everything marked `[x]` was tried in headless Edge against the release build, with no console errors.
+
+- [x] Type and colour system (`assets/main.css`), API client (`utils/api.ts`), shared types (`utils/types.ts`)
+- [x] Bestiary controls (`StoneKey.vue`) and tile-laying medallions (`BeastMedallion.vue`)
+- [x] Library: the mosaic floor of tunes (`pages/index.vue`)
+- [x] Compose: sketches, YuE2 drafts (`pages/compose.vue`)
+- [~] Compose: pasted ABC and empty bars. The server side is tested; the two buttons were not pressed in a browser
+- [x] Tile view (`TileFloor.vue`) and score view, drawn by VexFlow (`ScoreView.vue`)
+- [x] Player: play, loop, count-in, tempo (`composables/usePlayer.ts`)
+- [~] Player: muting parts and jumping between tempos mid-tune work in code, but nobody has listened to them
+- [x] Tempo ladder and bar-by-bar progress (`TempoLadder.vue`, `PracticeRoom.vue`)
+- [x] Microphone listening, allowing for ringing notes (`utils/hearing.ts`, `composables/useEar.ts`).
+      Through a fake browser microphone: right notes 8 of 8, two wrong notes both named, silence 0 of 8
+- [~] The same with a **real instrument in a real room**: not tried
+- [x] Practice suggestions: hard bars and missed bars
+- [x] Workshop: note editor and arranger (`TuneWorkshop.vue`, `NoteGrid.vue`)
+- [x] Recordings: render, check results, follow the cursor, jump by bar (`TuneRecordings.vue`)
+- [x] Phone width: no sideways overflow on library, practice or compose
+- [~] Keyboard and reduced motion: built in, only the space bar and the note editor's keys were tried
+
+## 4. Finish
+
+- [x] Whole app used in a browser, with screenshots checked
+- [x] README: run it, YuE2 credit and licence note
+- [x] `.gitignore`
+- [x] Commit
+
+## What could come next
+
+- [ ] Exercises written around what the player keeps missing (findings, teaching feature 6)
+- [ ] The same tune at several difficulty levels side by side. "Simplify" makes one easier version today
+- [ ] Fold repeated bars in YuE2 drafts, which come out long and written in full
+- [ ] Show the harmony line in the tile view, not only play it
+- [ ] Pickup bars. They are padded with a rest to a whole bar today
+- [ ] More instruments: one JSON file, one picture and one line in `instrument.rs` each
+
+---
+
+## Open questions for the owner
+
+- **Licence for this code.** None chosen yet. Without one, others have no clear permission to reuse it.
+- **Listening.** Automated checks can't say whether it sounds good. A person has to listen to the synth and sketches.
+
+- **Fingering.** Every note is right, but no player has said whether the hand positions are comfortable.
+
+## Known problems
+
+- The listener can't tell a repeated note from one still ringing, so playing it once may count for both. It also
+  accepts a note an octave out.
+- "Clean" in a sketch's fingering or a take's checks says nothing about musical quality.
+- Both mandolin pictures show 6 tuning pegs instead of 8.
+- YuE2 gives no progress, so a recording only shows time elapsed.
+- The jig imports with 352 notes where the findings say 345. The ABC file really has 352; the findings counted the
+  original note list.

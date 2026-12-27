@@ -1,0 +1,142 @@
+// The shapes the Rust server speaks. Times are exact fractions of a quarter note, written "3/2".
+
+export type Fraction = string
+export type Mode = 'major' | 'minor' | 'dorian' | 'mixolydian'
+export type Hand = 'free' | 'home'
+export type StemName = 'melody' | 'harmony' | 'backing' | 'click'
+
+export interface Key {
+  tonic: string
+  mode: Mode
+}
+
+export interface Note {
+  at: Fraction
+  dur: Fraction
+  pitch: number
+}
+
+export interface ChordAt {
+  at: Fraction
+  dur: Fraction
+  symbol: string
+}
+
+export interface Section {
+  name: string
+  bars: number
+  times: number
+  endings: number
+}
+
+export type Origin =
+  | { kind: 'traditional' }
+  | { kind: 'written' }
+  | { kind: 'sketch'; seed: number }
+  | { kind: 'yue2'; prompt: string; seed: number }
+
+export interface Tune {
+  id: string
+  title: string
+  beast: string
+  origin: Origin
+  metre: [number, number]
+  tempo: number
+  key: Key
+  sections: Section[]
+  melody: Note[]
+  harmony: Note[]
+  chords: ChordAt[]
+  updated: number
+}
+
+export interface Progress {
+  best: Record<string, number>
+  missed: Record<string, number>
+  passes: number
+}
+
+export interface ListedTune extends Tune {
+  bar_count: number
+  progress: Progress
+}
+
+export interface Instrument {
+  id: string
+  name: string
+  strings: number[]
+  string_names: string[]
+}
+
+export interface Place {
+  string: number
+  fret: number
+  finger: number
+  position: number
+}
+
+export interface EngravedEvent {
+  at: Fraction
+  dur: Fraction
+  value: number
+  dots: number
+  triplet: number | null
+  note: {
+    index: number
+    spelled: { letter: string; alter: number; octave: number }
+    tied: boolean
+    place: Place
+  } | null
+}
+
+export interface EngravedBar {
+  section: number
+  first_in_section: boolean
+  repeat_start: boolean
+  repeat_end: boolean
+  ending: 1 | 2 | null
+  events: EngravedEvent[]
+  chords: { at: number; symbol: string }[]
+}
+
+export interface PlayedNote {
+  index: number
+  at: number
+  dur: number
+  pitch: number
+}
+
+export interface Room {
+  tune: Tune
+  fit: { semitones: number; folded: number }
+  places: Place[]
+  bars: EngravedBar[]
+  shapes: Record<string, (number | null)[]>
+  playing: { bar_length: number; beat: number; bars: number[]; notes: PlayedNote[] }
+  hard_bars: { bar: number; reason: string }[]
+}
+
+export interface Take {
+  id: string
+  instrument: string
+  style: string
+  seed: number
+  tune: Tune
+  created: number
+  status: { state: 'recording' } | { state: 'ready' } | { state: 'failed'; reason: string }
+  kept: boolean | null
+  report: {
+    seconds: number
+    checks: { name: string; verdict: 'good' | 'doubtful' | 'bad'; detail: string }[]
+    bar_starts: number[]
+  } | null
+}
+
+export interface Extras {
+  yue2: { ready: boolean; detail: string }
+  lilypond: boolean
+}
+
+export type Change =
+  | { kind: 'transpose'; semitones: number }
+  | { kind: 'simplify' | 'ornament' | 'harmonise' | 'lilt' }
