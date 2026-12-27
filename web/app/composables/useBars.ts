@@ -1,11 +1,12 @@
 import type { BarRange } from '~/utils/range'
 import type { EngravedBar } from '~/utils/types'
 
-/** Bars in lines of up to `perRow`, with every section starting a new line. */
-export function rowsOf(bars: EngravedBar[], perRow: number): number[][] {
+/** Bars in lines of up to `perRow`, with every section starting a new line, except after an opening upbeat. */
+export function rowsOf(bars: Pick<EngravedBar, 'first_in_section'>[], perRow: number): number[][] {
   const rows: number[][] = []
   bars.forEach((bar, i) => {
-    if (bar.first_in_section || rows.at(-1)!.length >= perRow) rows.push([])
+    const afterUpbeat = i === 1 && perRow > 1
+    if ((bar.first_in_section && !afterUpbeat) || rows.at(-1)!.length >= perRow) rows.push([])
     rows.at(-1)!.push(i)
   })
   return rows

@@ -4,9 +4,8 @@ The live state of the build, kept so that anyone can stop it or take it over at 
 
 **Marks:** `[x]` done and checked · `[~]` started, not finished or not checked · `[ ]` not started
 
-**Last updated:** 2026-12-27, sketches in a style, and tunes placed where they are easiest to play
-**Working on now:** nothing. A player finds the new sketches much more interesting. Next: upbeats, and fewer high frets
-in preludes, allemandes and gigues
+**Last updated:** 2026-12-27, sketches with upbeats, written for the range of the instrument
+**Working on now:** a player's quick check, then release 0.2.0
 
 ---
 
@@ -81,12 +80,14 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 ## 2. Rust server (`server`)
 
 `cargo run` serves `http://127.0.0.1:5758`. Settings: `ORPHEUS_PORT`, `ORPHEUS_DATA`, `ORPHEUS_WEB`,
-`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 50 tests pass, clippy is clean.
+`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 55 tests pass, clippy is clean.
 
 **Core**
 - [x] Tune model: fractions, sections, repeats, endings, validation (`tune.rs`, `time.rs`, `theory.rs`)
 - [x] Instrument profiles, one JSON file each: classical guitar, octave mandolin, mandolin, ukulele (`instruments/`)
-- [x] Fingering search, with a "stay in first position" option (`fingering.rs`). No player has reviewed it
+- [x] Fingering search, with a "stay in first position" option (`fingering.rs`). It weighs what each finger does, at the
+      speed of the tune. Which frets a finger reaches, and with what strain, is in each instrument's file. A player found
+      the first version sliding the little finger: on octave mandolin, one note in 14 of real tunes did. Now none do
 - [x] Chord shapes worked out per tuning (`instrument.rs`)
 - [x] Engraving data: note values, ties, triplets, spelling (`engrave.rs`)
 
@@ -94,6 +95,10 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 - [x] Sketch composer: seeded, no AI model needed (`sketch.rs`)
 - [x] Sketches in a style: folk and baroque, 14 dances (`style.rs`, rules in `styles/*.json`). Written from the outside
       in: form, light and shade, skeleton, surface. No bar is taken from an existing tune. See "Learned about style"
+- [x] Upbeats, with first and second endings that lead into each repeat, in the dances that have them
+- [x] Written for the chosen instrument: from its lowest string to the seventh fret of its highest. In flat keys, which
+      have few open strings on a mandolin, a prelude can still climb
+- [x] Returning bars are played a little differently, and tunes made together have different layouts
 - [x] The same judged by a player: "much less boring and more interesting"
 - [x] Placing a tune in the octave where it lies best under the hand, not the nearest one that fits (`arrange.rs`)
 - [x] Arranger: transpose, simplify, ornament, harmony line, straight to lilting (`arrange.rs`)
@@ -130,7 +135,7 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 ## 3. Web app (`web`)
 
 `npm run dev` serves `http://127.0.0.1:5757` and passes `/api` on to the Rust server, which must be running too.
-`npm run build` makes the version the Rust server hands out. 11 unit tests pass, types are clean.
+`npm run build` makes the version the Rust server hands out. 13 unit tests pass, types are clean.
 Everything marked `[x]` was tried in headless Edge against the release build, with no console errors.
 
 - [x] Type and colour system (`assets/main.css`), API client (`utils/api.ts`), shared types (`utils/types.ts`)
@@ -173,7 +178,6 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 ## What could come next
 
 - [ ] More styles: a file of rules in `styles/`, a few lines in `style.rs` and one in `compose.vue`
-- [ ] Upbeats, which gavottes, bourrées and most folk tunes start with
 - [ ] Pieces by great composers in the library, for playing
 - [ ] Notes sounding together (double stops) in the melody
 - [ ] A warning when a tune has notes too fast to play
@@ -181,7 +185,7 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 - [ ] The same tune at several difficulty levels side by side. "Simplify" makes one easier version today
 - [ ] Fold repeated bars in YuE2 drafts, which come out long and written in full
 - [ ] Show the harmony line in the tile view, not only play it
-- [ ] Pickup bars. They are padded with a rest to a whole bar today
+- [ ] Pickup bars when reading ABC. They are padded with a rest to a whole bar today, and repeated with it
 - [ ] More instruments: one JSON file, one picture and one line in `instrument.rs` each
 
 ---
@@ -190,7 +194,8 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 
 - **Listening.** Automated checks can't say whether it sounds good. A person has to listen to the synth and sketches.
 
-- **Fingering.** Every note is right, but no player has said whether the hand positions are comfortable.
+- **Fingering.** Every note is right, and one player of the octave mandolin has reviewed some of it. Guitar, mandolin and
+  ukulele players haven't yet.
 
 ## Known problems
 

@@ -65,7 +65,15 @@ fn check(style: Style) {
                     for brief in briefs(style, *dance) {
                         let tune = compose(&brief).unwrap_or_else(|| panic!("{brief:?} gave nothing"));
                         tune.validate().unwrap_or_else(|e| panic!("{brief:?}: {e}"));
-                        assert_eq!(tune.melody.iter().map(|n| n.dur).sum::<Q>(), tune.length(), "{brief:?} has gaps");
+                        // Only an opening upbeat has silence before it. Played with its repeats, all of it has chords.
+                        let played = tune.unfold();
+                        let silence = tune.melody[0].at;
+                        assert!(silence < tune.bar_length() && (silence == whole(0) || tune.sections[0].name == "Upbeat"), "{brief:?}");
+                        assert!(played.melody.windows(2).all(|w| w[0].1.end() == w[1].1.at), "{brief:?} has gaps");
+                        let opening = if silence > whole(0) { tune.bar_length() } else { whole(0) };
+                        let end = tune.bar_length() * whole(played.bars.len() as i64);
+                        assert_eq!(played.melody.last().unwrap().1.end(), end, "{brief:?} stops early");
+                        assert_eq!(played.chords.iter().map(|c| c.dur).sum::<Q>(), end - opening, "{brief:?} loses its chords");
                         assert_eq!(tune.melody.last().unwrap().pitch.rem_euclid(12), brief.key.tonic_pitch_class(), "{brief:?}");
                         let pitches = || tune.melody.iter().map(|n| n.pitch);
                         assert!(pitches().max().unwrap() - pitches().min().unwrap() <= 38, "{brief:?} is too wide");
@@ -137,4 +145,57 @@ fn tunes_move_in_waves_and_come_back_down() {
     }
     assert!(share(climbing, all) < 0.25 && share(falling, all) < 0.25, "{climbing} climb and {falling} fall, of {all}");
     assert!(share(above, all) < 0.5, "{above} of {all} end above their middle");
+}
+
+#[test]
+fn gavottes_start_in_the_middle_of_a_bar_and_sarabandes_do_not() {
+    for brief in briefs(Style::Baroque, Dance::Gavotte) {
+        let tune = compose(&brief).unwrap();
+        // The last part needs two endings: one leads back into it, and one is the end.
+        assert_eq!((tune.melody[0].at, tune.sections[2].endings), (whole(2), 1), "{brief:?}");
+    }
+    assert!(briefs(Style::Baroque, Dance::Sarabande).all(|b| compose(&b).unwrap().melody[0].at == whole(0)));
+}
+
+#[test]
+fn tunes_are_written_for_the_hand() {
+    let on = instrument::find("octave-mandolin").unwrap();
+    for (style, dance) in [(Style::Baroque, Dance::Prelude), (Style::Baroque, Dance::Reel), (Style::Baroque, Dance::Jig), (Style::Folk, Dance::Jig)] {
+        let highest = |brief: Brief| {
+            let (tune, _) = crate::arrange::fit(&compose(&brief).unwrap(), on);
+            let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch).collect();
+            finger(&pitches, on, Hand::Free).unwrap().iter().map(|p| p.fret).max().unwrap()
+        };
+        let frets: Vec<i32> = briefs(style, dance).map(highest).collect();
+        let far = frets.iter().filter(|f| **f > 9).count();
+        assert!(far * 10 < frets.len(), "{dance:?}: {far} of {} go beyond the ninth fret", frets.len());
+    }
+}
+
+#[test]
+fn tunes_made_together_differ() {
+    for (style, dance) in [(Style::Folk, Dance::Hornpipe), (Style::Folk, Dance::Jig), (Style::Baroque, Dance::Gavotte)] {
+        let four = |start: u64| {
+            let brief = briefs(style, dance).next().unwrap();
+            (start..start + 4).map(move |seed| {
+                let tune = compose(&Brief { seed, busy: 0.5, contrast: 0.5, ..brief.clone() }).unwrap();
+                // Which bars of the first part have the same rhythm: the plan of a tune, as the ear hears it.
+                let from = usize::from(tune.sections[0].name == "Upbeat");
+                let bars = shapes_of_all(&tune);
+                (from..from + 7).map(|b| bars[from..].iter().position(|x| x.0 == bars[b].0).unwrap()).collect::<Vec<_>>()
+            })
+        };
+        let different: usize = (0..10).map(|k| four(k * 50).collect::<BTreeSet<_>>().len()).sum();
+        assert!(different >= 35, "{dance:?}: only {different} of 40 plans are different");
+    }
+}
+
+fn shapes_of_all(tune: &Tune) -> Vec<(Vec<Q>, Vec<i32>)> {
+    let mut bars: Vec<(Vec<Q>, Vec<i32>)> = vec![(vec![], vec![]); tune.bar_count()];
+    for n in &tune.melody {
+        let bar = &mut bars[tune.bar_of(n.at)];
+        bar.0.push(n.dur);
+        bar.1.push(n.pitch);
+    }
+    bars
 }

@@ -3,7 +3,7 @@
 use serde::Deserialize;
 
 use crate::{
-    fingering::{Hand, awkwardness, finger},
+    fingering::{Hand, awkwardness, finger_tune},
     instrument::Instrument,
     theory::Chord,
     time::{Q, floor_to, q, whole},
@@ -71,8 +71,7 @@ pub fn fit(tune: &Tune, instrument: &Instrument) -> (Tune, Fit) {
     let Some((lowest, highest)) = bounds else { return (tune.clone(), Fit::default()) };
     let fits = |s: &i32| lowest + s >= low && highest + s <= high;
     let trouble = |semitones: &i32| {
-        let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch + semitones).collect();
-        let played = finger(&pitches, instrument, Hand::Free).map_or(f64::MAX, |places| awkwardness(&places));
+        let played = finger_tune(&transpose(tune, *semitones), instrument, Hand::Free).map_or(f64::MAX, |places| awkwardness(&places));
         played + FARTHER * f64::from(semitones.abs())
     };
     let easiest = |shifts: Vec<i32>| {

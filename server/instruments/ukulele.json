@@ -4,8 +4,8 @@
   "strings": [69, 64, 60, 67],
   "string_names": ["A", "E", "C", "G"],
   "max_fret": 12,
-  "span": 3,
-  "fingers": [1, 2, 3, 4],
+  "reach": [[1, 0, 0], [2, 1, 0], [2, 2, 0.15], [3, 2, 0], [3, 3, 0.15], [4, 3, 0], [4, 4, 0.2], [4, 5, 0.7]],
+  "first_position": 1,
   "written_octaves_up": 0,
   "voice": { "ring": 1.5, "damping": 0.5, "brightness": 0.5, "pick_position": 0.25, "double_course": false, "body": [[260, 5.0, 3.5], [520, 4.0, 2.0], [2400, 3.0, 1.0]] },
   "sounds_like": "solo ukulele, unaccompanied, plucked nylon strings, fingerpicked arpeggios, crisp attack, natural string decay, ukulele only"

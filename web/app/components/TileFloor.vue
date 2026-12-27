@@ -79,14 +79,20 @@ useEveryFrame(() => {
     keepInView(row as HTMLElement)
   }
 })
+
+/** The section a line opens with. After an upbeat that is the one the upbeat leads into. */
+function sectionOf(row: number[]) {
+  const opening = row.findLast((bar) => props.room.bars[bar]!.first_in_section)
+  return opening === undefined ? undefined : props.room.tune.sections[props.room.bars[opening]!.section]
+}
 </script>
 
 <template>
   <div ref="floor" class="floor" :style="{ '--strings': instrument.strings.length, '--per-row': perRow }">
     <div v-for="row in rows" :key="row[0]" class="row">
-      <p v-if="room.bars[row[0]!]!.first_in_section" class="section">
-        <span class="lettering">{{ room.tune.sections[room.bars[row[0]!]!.section]!.name }}</span>
-        <template v-if="room.tune.sections[room.bars[row[0]!]!.section]!.times === 2">played twice</template>
+      <p v-if="sectionOf(row)" class="section">
+        <span class="lettering">{{ sectionOf(row)!.name }}</span>
+        <template v-if="sectionOf(row)!.times === 2">played twice</template>
       </p>
       <ol class="names" aria-hidden="true">
         <li v-for="(name, s) in instrument.string_names" :key="s">{{ name }}</li>

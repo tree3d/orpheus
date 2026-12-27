@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { signatureOf } from '~/utils/words'
 import { playedRange } from '~/utils/range'
+import { rowsOf } from '~/composables/useBars'
 import { fromTicks, toNumber, toTicks } from '~/utils/time'
 
 describe('time', () => {
@@ -26,5 +27,16 @@ describe('key signatures', () => {
   it('counts sharps and flats', () => {
     const key = (tonic: string, mode: 'major' | 'minor' | 'dorian' | 'mixolydian') => signatureOf({ tonic, mode })
     expect([key('C', 'major'), key('A', 'minor'), key('E', 'dorian'), key('Bb', 'minor'), key('F#', 'minor'), key('D', 'mixolydian')]).toEqual([0, 0, 2, -5, 3, 1])
+  })
+})
+
+describe('lines of bars', () => {
+  const starts = (...at: number[]) => Array.from({ length: 11 }, (_, i) => ({ first_in_section: at.includes(i) }))
+  it('starts a new line for every section', () => {
+    expect(rowsOf(starts(0, 5), 4)).toEqual([[0, 1, 2, 3], [4], [5, 6, 7, 8], [9, 10]])
+  })
+  it('keeps an opening upbeat with the bars it leads into', () => {
+    expect(rowsOf(starts(0, 1), 4)[0]).toEqual([0, 1, 2, 3])
+    expect(rowsOf(starts(0, 1), 1)[0]).toEqual([0])
   })
 })

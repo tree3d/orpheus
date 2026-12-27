@@ -17,10 +17,11 @@ pub struct Instrument {
     pub strings: Vec<i32>,
     pub string_names: Vec<String>,
     pub max_fret: i32,
-    /// Frets the hand reaches beyond the one under the first finger.
-    pub span: i32,
-    /// Which finger plays each fret within the span.
-    pub fingers: Vec<u8>,
+    /// Which frets each finger gets to: the finger, how many frets above the hand's position, and the strain, where 0 is
+    /// natural and 1 is a stretch to avoid.
+    pub reach: Vec<(u8, i32, f64)>,
+    /// The highest place of the hand that still counts as first position.
+    pub first_position: i32,
     /// Guitars are written an octave above where they sound.
     pub written_octaves_up: i32,
     pub voice: Voice,

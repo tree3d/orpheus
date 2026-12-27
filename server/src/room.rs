@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::{
     arrange::{self, Fit},
     engrave::{self, Bar},
-    fingering::{Fingered, Hand, finger},
+    fingering::{Fingered, Hand, finger_tune},
     instrument::Instrument,
     theory::Chord,
     time::to_f64,
@@ -59,8 +59,7 @@ pub struct HardBar {
 
 pub fn place(tune: &Tune, instrument: &Instrument, hand: Hand) -> Placed {
     let (tune, fit) = arrange::fit(tune, instrument);
-    let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch).collect();
-    let places = finger(&pitches, instrument, hand).expect("a fitted tune is playable");
+    let places = finger_tune(&tune, instrument, hand).expect("a fitted tune is playable");
     Placed { tune, fit, places }
 }
 

@@ -9,6 +9,8 @@
 //! 4. **Surface.** Motifs made up for this one tune fill in the skeleton, and are varied, turned over, broken up and
 //!    carried through sequences. Every small note has to be reached and left properly.
 //!
+//! An upbeat leads into the first bar and, by way of first and second endings, into every repeat.
+//!
 //! No bar comes from an existing tune. The real tunes in `styles/real` only serve the tests, to show that.
 
 use std::{collections::HashMap, sync::OnceLock};
@@ -64,6 +66,9 @@ struct DanceRules {
     /// Rhythms for one beat: weight, and how busy it feels.
     cells: Vec<(String, f64, f64)>,
     gestures: Option<Vec<(String, f64)>>,
+    /// How often such a dance starts with an upbeat, and the rhythms it can have.
+    #[serde(default)]
+    upbeat: (f64, Vec<(String, f64)>),
     /// The second part begins with the motif upside down, as gigues do.
     #[serde(default)]
     turned: bool,
@@ -243,8 +248,8 @@ impl Stage {
 enum Make {
     /// Improvise on a motif.
     Invent { motif: char, flip: bool, broken: bool },
-    /// The same as an earlier bar.
-    Again { of: usize },
+    /// The same as an earlier bar, or nearly: a player seldom plays it twice the same way.
+    Again { of: usize, freely: bool },
     /// An earlier bar, moved.
     Moved { of: usize, by: i32 },
 }
@@ -272,6 +277,8 @@ struct Planner<'a> {
     bars: Vec<Bar>,
     /// How far along a part its tension peaks. Another place in every tune.
     peak: f64,
+    /// Tunes made together have consecutive seeds, so each gets a layout of its own.
+    seed: usize,
 }
 
 fn weighted<'a, T>(rng: &mut Rng, from: &'a [T], weight: impl Fn(&T) -> f64) -> &'a T {
@@ -303,6 +310,12 @@ impl Planner<'_> {
         let breath = 0.12 * ((bar % 4) as f64 - 1.5) / 1.5 * if bar % 4 == 3 { -1.0 } else { 1.0 };
         let level = part.shade.0 + (part.shade.1 - part.shade.0) * arc + breath;
         (0.5 + (level - 0.5) * (0.4 + 1.2 * self.contrast)).clamp(0.0, 1.0)
+    }
+
+    /// The first part takes the next layout for every seed, and the second goes through its own in another order.
+    fn layout<'a>(&self, choices: &'a [String]) -> &'a str {
+        let step = if self.bars.is_empty() { self.seed } else { self.seed.wrapping_mul(3) + 1 };
+        &choices[step % choices.len()]
     }
 
     /// The path of the line through a part, at every bar line: one wave after another around a level that leaves home
@@ -356,7 +369,7 @@ impl Planner<'_> {
         };
         self.peak = 0.4 + 0.4 * rng.unit();
         if part.phrases.is_empty() {
-            let text = rng.pick(&part.bars).clone();
+            let text = self.layout(&part.bars).to_string();
             let bars: Vec<&str> = text.split_whitespace().collect();
             let path = self.waves(part.height, lift, bars.len(), rng);
             for (b, bar) in bars.iter().enumerate() {
@@ -364,7 +377,7 @@ impl Planner<'_> {
                 self.folk_bar(bar, start, first.unwrap_or(0), away, shade, (path[b], path[b + 1]), rng);
             }
         } else {
-            let text = rng.pick(&part.phrases).clone();
+            let text = self.layout(&part.phrases).to_string();
             let phrases: Vec<(&str, i32, Vec<char>)> = text
                 .split(',')
                 .map(|phrase| {
@@ -393,8 +406,10 @@ impl Planner<'_> {
     fn folk_bar(&mut self, text: &str, start: usize, first: usize, away: i32, shade: f64, height: (f64, f64), rng: &mut Rng) {
         let area = Area::on(self.home, 0);
         if let Some(of) = text.strip_prefix('=') {
-            let of = of.strip_prefix('A').map_or_else(|| start + of.parse::<usize>().unwrap_or(1), |n| first + n.parse::<usize>().unwrap_or(1)) - 1;
-            self.bars.push(Bar { make: Make::Again { of }, shade, ..self.bars[of].clone() });
+            // The end of the first part comes back as it was, because there the two parts rhyme.
+            let rhyme = of.strip_prefix('A').and_then(|n| n.parse::<usize>().ok());
+            let of = rhyme.map_or_else(|| start + of.parse::<usize>().unwrap_or(1), |n| first + n) - 1;
+            self.bars.push(Bar { make: Make::Again { of, freely: rhyme.is_none() }, shade, ..self.bars[of].clone() });
             return;
         }
         if let Some((of, by)) = text.split_once('>') {
@@ -470,7 +485,10 @@ impl Planner<'_> {
         let rhyme = self.bars[..start].iter().rposition(|b| b.closes && b.rests_at_home && b.area.step != area.step);
         if let ("rhyme", Some(end)) = (role, rhyme) {
             let from = self.bars[end].area.step;
-            let by = if from > 3 { area.step - from + 7 } else { area.step - from };
+            // Up or down, whichever is nearer to where the line is going.
+            let here = path[first - start];
+            let gap = |by: &i32| (self.bars[end + 1 - bars].height.0 + f64::from(*by) - here).abs();
+            let by = [area.step - from, area.step - from + 7].into_iter().min_by(|a, b| gap(a).total_cmp(&gap(b))).unwrap_or(0);
             for b in 0..bars {
                 let moved = self.moved(end + 1 - bars + b, by, &area, shade(self, b));
                 self.bars.push(moved);
@@ -541,6 +559,8 @@ struct Inventor<'a> {
     dance: &'a DanceRules,
     busy: f64,
     contrast: f64,
+    /// An upbeat as long as the last beat leaves no room there: the closing note comes on the first.
+    closes_early: bool,
     /// Each motif is a bar's worth of beats, made up for one tune.
     motifs: HashMap<char, Vec<Beat>>,
     /// Rhythms and shapes already in the tune. A tune is made of few rhythms and different shapes.
@@ -616,6 +636,7 @@ impl Inventor<'_> {
             let low = bar.rests_at_home && self.motifs.values().flatten().any(|b| b.low) && rng.unit() < 0.75;
             let rest = |length: Q| Beat { length, rhythm: vec![length], gesture: "0".into(), low };
             beats = match metre {
+                _ if self.closes_early => vec![rest(beats.iter().map(|b| b.length).sum())],
                 (3, 4) if bar.rests_at_home || rng.unit() < 0.5 => vec![rest(whole(3))],
                 (3, 4) => vec![self.beat(whole(1), 0.3, false, rng), rest(whole(2))],
                 _ => {
@@ -640,6 +661,50 @@ fn turned_over(gesture: &str) -> String {
     gesture.split(' ').map(turn).collect::<Vec<_>>().join(" ")
 }
 
+// ---------------------------------------------------------------- the instrument
+
+/// The notes that lie well: from the lowest string to a hand in first position on the highest.
+struct Reach {
+    low: i32,
+    high: i32,
+    /// Half steps from the octave of middle C to where the tune is written.
+    octave: i32,
+    /// Steps of the scale that this tune does without.
+    avoid: Vec<i32>,
+}
+
+/// The highest fret that a hand in first position gets to without strain.
+const COMFORT: i32 = 7;
+
+impl Reach {
+    fn of(instrument: &Instrument, key: &Key, two_voices: bool, avoid: Vec<i32>) -> Reach {
+        let home = 60 + key.tonic_pitch_class();
+        let top = instrument.strings.iter().max().map_or(127, |s| s + COMFORT);
+        let bottom = instrument.lowest();
+        // What a tune would like to have, in steps around home. The octave that gives most of it is the one.
+        let (down, up) = if two_voices { (-7, 9) } else { (-3, 9) };
+        let missing = |octave: &i32| {
+            let pitch = |step| key.pitch_at_step(home, step) + octave;
+            (bottom - pitch(down)).max(0) + (pitch(up) - top).max(0)
+        };
+        let octave = [-24, -12, 0, 12].into_iter().min_by_key(missing).unwrap_or(0);
+        let inside = |s: &i32| (bottom..=top).contains(&(key.pitch_at_step(home, *s) + octave));
+        Reach { low: (-28..=28).find(inside).unwrap_or(-28), high: (-28..=28).rfind(inside).unwrap_or(28), octave, avoid }
+    }
+
+    /// Where a line that would leave the comfortable range goes instead: as far back as it would have gone out.
+    fn turned_back(&self, step: i32, stage: &Stage) -> i32 {
+        let back = if step > self.high { 2 * self.high - step } else if step < self.low { 2 * self.low - step } else { return step };
+        let inwards = if step > self.high { -1 } else { 1 };
+        if stage.has(back) { back } else { stage.along(back, inwards) }
+    }
+
+    /// How many steps a note is out of reach.
+    fn beyond(&self, step: i32) -> f64 {
+        f64::from((self.low - step).max(0) + (step - self.high).max(0))
+    }
+}
+
 // ---------------------------------------------------------------- the skeleton
 
 /// One beat of the tune, waiting for its notes.
@@ -649,6 +714,8 @@ struct Slot {
     beat: Beat,
     /// The slot this one repeats, and how many steps away.
     of: Option<(usize, i32)>,
+    /// It keeps the main note of that slot, but not the small ones.
+    played_anew: bool,
     last_of_part: bool,
     /// The melody or bass note that the pattern puts here.
     set: Option<i32>,
@@ -679,7 +746,7 @@ fn leading(distance: i32) -> f64 {
     }
 }
 
-fn skeleton(slots: &[Slot], bars: &[Bar], length: Q, avoid: &[i32], rng: &mut Rng) -> Option<Vec<i32>> {
+fn skeleton(slots: &[Slot], bars: &[Bar], length: Q, reach: &Reach, rng: &mut Rng) -> Option<Vec<i32>> {
     let mut drafts = vec![Draft { cost: 0.0, heads: vec![], voices: [None, None] }];
     for (i, slot) in slots.iter().enumerate() {
         let bar = &bars[slot.bar];
@@ -695,7 +762,7 @@ fn skeleton(slots: &[Slot], bars: &[Bar], length: Q, avoid: &[i32], rng: &mut Rn
                 None => (centre.round() as i32 - 7..=centre.round() as i32 + 7).filter(|s| stage.has(*s)).collect(),
             };
             for (n, step) in candidates.into_iter().enumerate() {
-                let mut cost = draft.cost + luck[n];
+                let mut cost = draft.cost + luck[n] + 2.0 * reach.beyond(step);
                 if slot.of.is_none() {
                     let degree = step.rem_euclid(7);
                     if slot.last_of_part && bar.rests_at_home && degree != bar.area.step {
@@ -703,7 +770,7 @@ fn skeleton(slots: &[Slot], bars: &[Bar], length: Q, avoid: &[i32], rng: &mut Rn
                     }
                     cost += 0.2 * (f64::from(step) - centre).abs();
                     cost += slot.set.map_or(0.0, |s| if s == degree { 0.0 } else { 1.5 });
-                    if avoid.contains(&degree) {
+                    if reach.avoid.contains(&degree) {
                         cost += 0.8;
                     }
                     if slot.beat.low {
@@ -747,7 +814,7 @@ fn stage_at(bar: &Bar, at: Q) -> &Stage {
 // ---------------------------------------------------------------- the surface
 
 /// Fills one beat: its main note, then small notes that follow the gesture and lead to the next main note.
-fn fill(slot: &Slot, bar: &Bar, head: i32, before: Option<i32>, next: Option<i32>, avoid: &[i32], rng: &mut Rng) -> Vec<i32> {
+fn fill(slot: &Slot, bar: &Bar, head: i32, before: Option<i32>, next: Option<i32>, reach: &Reach, rng: &mut Rng) -> Vec<i32> {
     let mut at = slot.at;
     let mut stages = Vec::new();
     for dur in &slot.beat.rhythm {
@@ -760,10 +827,13 @@ fn fill(slot: &Slot, bar: &Bar, head: i32, before: Option<i32>, next: Option<i32
         .gesture
         .split(' ')
         .zip(&stages)
-        .map(|(token, stage)| match token.strip_prefix('c') {
-            Some(n) => stage.along(head, n.parse().unwrap_or(0)),
-            None if token == "p" => pedal,
-            None => head + token.parse::<i32>().unwrap_or(0),
+        .map(|(token, stage)| {
+            let aim = match token.strip_prefix('c') {
+                Some(n) => stage.along(head, n.parse().unwrap_or(0)),
+                None if token == "p" => pedal,
+                None => head + token.parse::<i32>().unwrap_or(0),
+            };
+            reach.turned_back(aim, stage)
         })
         .collect();
     let inner = aims.len() - 1;
@@ -786,12 +856,13 @@ fn fill(slot: &Slot, bar: &Bar, head: i32, before: Option<i32>, next: Option<i32
             let came = (here > 0).then(|| step - line[here - 1]);
             let goes = line.get(here + 1).map(|s| s - step);
             if n > 0 {
+                cost += 2.0 * reach.beyond(*step);
                 // A note from outside the chord is only passing: a step to it and a step away.
                 if !stages[n].has(*step) {
                     let smooth = |by: Option<i32>| by.is_none_or(|b| b.abs() == 1);
                     cost += if smooth(came) && smooth(goes) { 0.1 } else { 1.7 };
                 }
-                if avoid.contains(&step.rem_euclid(7)) {
+                if reach.avoid.contains(&step.rem_euclid(7)) {
                     cost += 0.9;
                 }
             }
@@ -858,24 +929,49 @@ fn version(brief: &Brief, rules: &Rules, dance: &DanceRules, on: Option<&Instrum
     let length = Q::new(i64::from(dance.metre.0) * 4, i64::from(dance.metre.1));
     let (sections, bars) = plan(brief, rules, dance, contrast, length, rng);
     let avoid = left_out(brief, rules, rng);
-    let slots = lay_out(&bars, rules, dance, brief.busy.clamp(0.0, 1.0), contrast, rng);
-    let heads = skeleton(&slots, &bars, length, &avoid, rng)?;
+    let (often, rhythms) = &dance.upbeat;
+    let upbeat = (rng.unit() < *often).then(|| lengths(&weighted(rng, rhythms, |r| r.1).0));
+    let closes_early = upbeat.as_ref().is_some_and(|u| u.iter().sum::<Q>() * 2 > length / 2);
+    // Some tunes are calmer than others.
+    let busy = (brief.busy + 0.3 * (rng.unit() - 0.5)).clamp(0.0, 1.0);
+    let slots = lay_out(&bars, rules, dance, busy, contrast, closes_early, rng);
+    let two_voices = slots.iter().any(|s| s.beat.low);
+    // Without an instrument, a guitar's or octave mandolin's middle will do. `fit` moves it for the others.
+    let mut reach = match on {
+        Some(i) => Reach::of(i, &brief.key, two_voices, avoid),
+        None => Reach { low: -28, high: 28, octave: 0, avoid },
+    };
+    let heads = skeleton(&slots, &bars, length, &reach, rng)?;
 
     // The surface, in order, because each beat has to follow from the last note before it.
     let mut lines: Vec<Vec<i32>> = Vec::with_capacity(slots.len());
     for (i, slot) in slots.iter().enumerate() {
         let next = heads.get(i + 1).copied();
         let before = lines.last().and_then(|l| l.last()).copied();
-        let copied = slot.of.map(|(of, by)| lines[of].iter().map(|s| s + by).collect::<Vec<_>>());
+        let copied = slot.of.filter(|_| !slot.played_anew).map(|(of, by)| lines[of].iter().map(|s| s + by).collect::<Vec<_>>());
         // The same again, unless it would now have to jump to what follows.
         let leaps = |line: &Vec<i32>| next.zip(line.last()).is_some_and(|(n, l)| (n - l).abs() > 5);
         lines.push(match copied {
             Some(line) if !leaps(&line) => line,
-            _ => fill(slot, &bars[slot.bar], heads[i], before, next, &avoid, rng),
+            _ => fill(slot, &bars[slot.bar], heads[i], before, next, &reach, rng),
         });
     }
-    let (melody, chords) = write_out(&slots, &bars, &lines, length, rules.strict);
-    let cost = dullness(&slots, &melody, bars.len(), length) + on.map_or(0.0, |i| UNDER_THE_HAND * trouble(&melody, i));
+    let mut melody = sound(&slots, &bars, &lines, length, rules.strict);
+    if on.is_none() {
+        let middle = f64::from(melody.iter().map(|n| n.pitch).sum::<i32>()) / melody.len() as f64;
+        reach.octave = ((62.0 - middle) / 12.0).round() as i32 * 12;
+    }
+    melody.iter_mut().for_each(|n| n.pitch += reach.octave);
+    let all = lines.iter().map(Vec::len).sum::<usize>().max(1) as f64;
+    let beyond = lines.iter().flatten().filter(|s| reach.beyond(**s) > 0.0).count() as f64 / all;
+    let cost = 12.0 * beyond + dullness(&slots, &melody, bars.len(), length) + on.map_or(0.0, |i| UNDER_THE_HAND * trouble(&melody, i));
+    let first_steps: Vec<i32> = sections
+        .iter()
+        .scan(0, |start, s| Some(std::mem::replace(start, *start + s.bars)))
+        .filter_map(|start| slots.iter().position(|s| s.bar == start).map(|i| lines[i][0]))
+        .collect();
+    let upbeats = upbeat.map(|rhythm| lead_ins(&rhythm, &first_steps, &melody, &sections, length, &brief.key, rules.strict, &reach, rng));
+    let (sections, melody, chords) = bind(sections, &melody, &bars, upbeats.as_deref(), length);
     Some((cost, sections, melody, chords))
 }
 
@@ -884,7 +980,7 @@ fn plan(brief: &Brief, rules: &Rules, dance: &DanceRules, contrast: f64, length:
     // The chord that a folk tune swings away to, and the key where the first part of a baroque dance arrives.
     let away = if major { if rng.unit() < 0.8 { 4 } else { 3 } } else { 6 };
     let goal = if major || rng.unit() < 0.35 { 4 } else { 2 };
-    let mut planner = Planner { rules, dance, home: &brief.key, contrast, length, bars: vec![], peak: 0.6 };
+    let mut planner = Planner { rules, dance, home: &brief.key, contrast, length, bars: vec![], peak: 0.6, seed: (brief.seed % 1_000_003) as usize };
     let mut sections: Vec<Section> = Vec::new();
     for (n, part) in rng.pick(&rules.forms[&dance.form]).iter().enumerate() {
         let start = planner.bars.len();
@@ -910,8 +1006,8 @@ fn left_out(brief: &Brief, rules: &Rules, rng: &mut Rng) -> Vec<i32> {
 }
 
 /// Divides every bar into beats and gives each its rhythm and gesture.
-fn lay_out(bars: &[Bar], rules: &Rules, dance: &DanceRules, busy: f64, contrast: f64, rng: &mut Rng) -> Vec<Slot> {
-    let mut inventor = Inventor { rules, dance, busy, contrast, motifs: HashMap::new(), rhythms: vec![], shapes: vec![] };
+fn lay_out(bars: &[Bar], rules: &Rules, dance: &DanceRules, busy: f64, contrast: f64, closes_early: bool, rng: &mut Rng) -> Vec<Slot> {
+    let mut inventor = Inventor { rules, dance, busy, contrast, closes_early, motifs: HashMap::new(), rhythms: vec![], shapes: vec![] };
     let mut slots: Vec<Slot> = Vec::new();
     let mut starts: Vec<usize> = Vec::new();
     // Where each motif was first heard.
@@ -919,13 +1015,22 @@ fn lay_out(bars: &[Bar], rules: &Rules, dance: &DanceRules, busy: f64, contrast:
     for (b, bar) in bars.iter().enumerate() {
         starts.push(slots.len());
         let (of, by) = match bar.make {
-            Make::Again { of } => (Some(of), 0),
+            Make::Again { of, .. } => (Some(of), 0),
             Make::Moved { of, by } => (Some(of), by),
             Make::Invent { .. } => (None, 0),
         };
         if let Some(of) = of {
+            // Mostly the last beat is what changes, now and then the one before it. The first says which bar this is.
+            let beats = starts[of + 1] - starts[of];
+            let freely = matches!(bar.make, Make::Again { freely: true, .. }) && !bar.closes && beats > 1 && rng.unit() < 0.45 + 0.4 * contrast;
+            let changed = freely.then(|| if beats > 2 && rng.unit() < 0.35 { beats - 2 } else { beats - 1 });
             for s in starts[of]..starts[of + 1] {
-                let slot = Slot { bar: b, of: Some((s, by)), set: None, like: None, fresh: None, beat: slots[s].beat.clone(), at: slots[s].at, ..slots[s] };
+                if changed == Some(s - starts[of]) {
+                    let beat = inventor.beat(slots[s].beat.length, bar.shade, slots[s].beat.low, rng);
+                    slots.push(Slot { bar: b, of: Some((s, by)), set: None, like: None, fresh: None, beat, at: slots[s].at, played_anew: true, ..slots[s] });
+                    continue;
+                }
+                let slot = Slot { bar: b, of: Some((s, by)), set: None, like: None, fresh: None, beat: slots[s].beat.clone(), at: slots[s].at, played_anew: false, ..slots[s] };
                 slots.push(slot);
             }
             continue;
@@ -948,7 +1053,7 @@ fn lay_out(bars: &[Bar], rules: &Rules, dance: &DanceRules, busy: f64, contrast:
             let like = known.filter(|_| n > 0).map(|h| (starts[h] + n - 1, starts[h] + n));
             let again = b > 0 && matches!(bars[b - 1].make, Make::Invent { motif: m, .. } if m == motif);
             let fresh = (n == 0 && again && !bar.closes).then(|| starts[b - 1]);
-            slots.push(Slot { bar: b, at, beat, of: None, last_of_part, set, like, flip, fresh });
+            slots.push(Slot { bar: b, at, beat, of: None, last_of_part, set, like, flip, fresh, played_anew: false });
             at += length;
         }
     }
@@ -998,7 +1103,8 @@ fn trouble(melody: &[Note], instrument: &Instrument) -> f64 {
     (-1..=1).filter_map(at).min_by(f64::total_cmp).unwrap_or(5.0)
 }
 
-fn write_out(slots: &[Slot], bars: &[Bar], lines: &[Vec<i32>], length: Q, strict: bool) -> (Vec<Note>, Vec<ChordAt>) {
+/// The notes of all bars in a row, in the octave of middle C.
+fn sound(slots: &[Slot], bars: &[Bar], lines: &[Vec<i32>], length: Q, strict: bool) -> Vec<Note> {
     let mut melody: Vec<Note> = Vec::new();
     // For each note its step, and whether it leads home in a minor key.
     let mut steps: Vec<(i32, bool)> = Vec::new();
@@ -1028,23 +1134,136 @@ fn write_out(slots: &[Slot], bars: &[Bar], lines: &[Vec<i32>], length: Q, strict
             melody[i + 1].pitch += 1;
         }
     }
-    // The octave nearest the middle of a guitar or octave mandolin. `fit` moves it for the others.
-    let middle = f64::from(melody.iter().map(|n| n.pitch).sum::<i32>()) / melody.len() as f64;
-    let octave = ((62.0 - middle) / 12.0).round() as i32 * 12;
-    melody.iter_mut().for_each(|n| n.pitch += octave);
+    melody
+}
 
-    let mut chords: Vec<ChordAt> = Vec::new();
-    for (b, bar) in bars.iter().enumerate() {
-        for (i, stage) in bar.stages.iter().enumerate() {
-            let until = bar.stages.get(i + 1).map_or(length, |s| s.at);
-            let at = length * whole(b as i64) + stage.at;
-            match chords.last_mut() {
-                Some(held) if held.symbol == stage.symbol => held.dur += until - stage.at,
-                _ => chords.push(ChordAt { at, dur: until - stage.at, symbol: stage.symbol.clone() }),
+/// The upbeat into each part: a few notes that lead from wherever the line rested to the part's first note.
+#[expect(clippy::too_many_arguments)]
+fn lead_ins(
+    rhythm: &[Q],
+    firsts: &[i32],
+    melody: &[Note],
+    sections: &[Section],
+    length: Q,
+    key: &Key,
+    strict: bool,
+    reach: &Reach,
+    rng: &mut Rng,
+) -> Vec<Vec<(Q, i32)>> {
+    let mut like: Option<Vec<i32>> = None;
+    let mut bar = 0;
+    firsts
+        .iter()
+        .zip(sections)
+        .map(|(&first, section)| {
+            let opening = melody.iter().find(|n| n.at == length * whole(bar as i64)).map_or(0, |n| n.pitch);
+            bar += section.bars;
+            let mut best: (f64, Vec<i32>) = (f64::MAX, vec![]);
+            for way in 0..11usize.pow(rhythm.len() as u32) {
+                let mut code = way;
+                let steps: Vec<i32> = rhythm
+                    .iter()
+                    .map(|_| {
+                        let step = first + (code % 11) as i32 - 5;
+                        code /= 11;
+                        step
+                    })
+                    .collect();
+                let line: Vec<i32> = steps.iter().copied().chain([first]).collect();
+                let mut cost = rng.unit() * 0.6;
+                for w in line.windows(2) {
+                    let by = w[1] - w[0];
+                    cost += match by.abs() {
+                        0 => 0.9,
+                        1 => 0.0,
+                        2 => 0.3,
+                        // From the fifth up to home is the oldest upbeat there is.
+                        3 if by > 0 && w[1].rem_euclid(7) == 0 => 0.0,
+                        3 | 4 => 0.5,
+                        _ => 1.2,
+                    };
+                }
+                cost += line.windows(3).filter(|w| (w[1] - w[0]).signum() != (w[2] - w[1]).signum()).count() as f64 * 0.3;
+                cost += steps.iter().filter(|s| reach.avoid.contains(&s.rem_euclid(7))).count() as f64;
+                // All upbeats of a tune are of one kind.
+                if let Some(like) = &like {
+                    cost += 0.15 * line.windows(2).zip(like).map(|(w, l)| f64::from((w[1] - w[0] - l).abs())).sum::<f64>();
+                }
+                if cost < best.0 {
+                    best = (cost, line);
+                }
+            }
+            let line = best.1;
+            like.get_or_insert_with(|| line.windows(2).map(|w| w[1] - w[0]).collect());
+            let home = 60 + key.tonic_pitch_class() + reach.octave;
+            let mut after = opening;
+            let mut pitches: Vec<i32> = Vec::new();
+            for w in line.windows(2).rev() {
+                let mut pitch = key.pitch_at_step(home, w[0]);
+                let gap = after - pitch;
+                let to_home = strict && key.mode == Mode::Minor && w[0].rem_euclid(7) == 6;
+                if w[1] - w[0] == 1 && (gap == 3 || (gap == 2 && to_home)) {
+                    pitch += 1;
+                }
+                pitches.push(pitch);
+                after = pitch;
+            }
+            rhythm.iter().copied().zip(pitches.into_iter().rev()).collect()
+        })
+        .collect()
+}
+
+/// Puts the bars in the order they are written, with their repeats. With upbeats, each last bar makes room for the
+/// upbeat into what comes next, so a repeated part needs a first and a second ending.
+fn bind(sections: Vec<Section>, melody: &[Note], bars: &[Bar], upbeats: Option<&[Vec<(Q, i32)>]>, length: Q) -> (Vec<Section>, Vec<Note>, Vec<ChordAt>) {
+    let mut out: (Vec<Section>, Vec<Note>, Vec<ChordAt>) = (vec![], vec![], vec![]);
+    let mut written = 0;
+    // `fresh` is where a repeat can jump to, so the chord has to be struck again.
+    let mut leaf = |out: &mut (Vec<Section>, Vec<Note>, Vec<ChordAt>), from: Option<usize>, fresh: bool, up: Option<&Vec<(Q, i32)>>| {
+        let start = length * whole(written);
+        written += 1;
+        let end = length - up.map_or(whole(0), |u| u.iter().map(|n| n.0).sum());
+        if let Some(from) = from {
+            let bar_start = length * whole(from as i64);
+            for n in melody.iter().filter(|n| n.at >= bar_start && n.at < bar_start + end) {
+                let at = n.at - bar_start;
+                out.1.push(Note { at: start + at, dur: n.dur.min(end - at), pitch: n.pitch });
+            }
+            for (i, stage) in bars[from].stages.iter().enumerate() {
+                let dur = bars[from].stages.get(i + 1).map_or(length, |s| s.at) - stage.at;
+                match out.2.last_mut() {
+                    Some(held) if held.symbol == stage.symbol && !(fresh && i == 0) => held.dur += dur,
+                    _ => out.2.push(ChordAt { at: start + stage.at, dur, symbol: stage.symbol.clone() }),
+                }
             }
         }
+        let mut at = start + end;
+        for (dur, pitch) in up.into_iter().flatten() {
+            out.1.push(Note { at, dur: *dur, pitch: *pitch });
+            at += dur;
+        }
+    };
+    if let Some(ups) = upbeats {
+        out.0.push(Section { name: "Upbeat".into(), bars: 1, times: 1, endings: 0 });
+        leaf(&mut out, None, true, Some(&ups[0]));
     }
-    (melody, chords)
+    let mut first = 0;
+    for (p, section) in sections.into_iter().enumerate() {
+        let last = first + section.bars - 1;
+        for b in first..last {
+            leaf(&mut out, Some(b), b == first, None);
+        }
+        let next = upbeats.and_then(|u| u.get(p + 1));
+        // Endings are for when what follows differs.
+        let endings = usize::from(section.times == 2 && upbeats.is_some_and(|u| next != Some(&u[p])));
+        if endings == 1 {
+            leaf(&mut out, Some(last), false, upbeats.map(|u| &u[p]));
+        }
+        leaf(&mut out, Some(last), endings == 1, next);
+        first = last + 1;
+        out.0.push(Section { bars: section.bars + endings, endings, ..section });
+    }
+    out
 }
 
 #[cfg(test)]

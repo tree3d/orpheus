@@ -4,8 +4,8 @@
   "strings": [64, 57, 50, 43],
   "string_names": ["E", "A", "D", "G"],
   "max_fret": 14,
-  "span": 4,
-  "fingers": [1, 2, 3, 4, 4],
+  "reach": [[1, 0, 0], [2, 1, 0], [2, 2, 0.25], [3, 2, 0], [3, 3, 0.15], [4, 3, 0], [4, 4, 0.1], [4, 5, 0.9]],
+  "first_position": 2,
   "written_octaves_up": 1,
   "voice": { "ring": 4.2, "damping": 0.3, "brightness": 0.75, "pick_position": 0.13, "double_course": true, "body": [[160, 4.0, 2.5], [420, 3.0, 1.5], [3000, 4.0, 1.0]] },
   "sounds_like": "solo octave mandolin, unaccompanied, plucked steel strings, fingerpicked arpeggios, crisp pick attack, natural string decay, octave mandolin only"
