@@ -4,9 +4,9 @@ The live state of the build, kept so that anyone can stop it or take it over at 
 
 **Marks:** `[x]` done and checked · `[~]` started, not finished or not checked · `[ ]` not started
 
-**Last updated:** 2026-12-27, YuE2 now runs inside Orpheus, without the gateway
+**Last updated:** 2026-12-27, recordings come out plucked instead of bowed
 **Working on now:** nothing. Next: the owner listens and plays, then see "What could come next"
-Everything so far is committed on `master`. Nothing has been pushed.
+Nothing has been pushed.
 
 ---
 
@@ -81,7 +81,7 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 ## 2. Rust server (`server`)
 
 `cargo run` serves `http://127.0.0.1:5758`. Settings: `ORPHEUS_PORT`, `ORPHEUS_DATA`, `ORPHEUS_WEB`,
-`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 34 tests pass, clippy is clean.
+`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 37 tests pass, clippy is clean.
 
 **Core**
 - [x] Tune model: fractions, sections, repeats, endings, validation (`tune.rs`, `time.rs`, `theory.rs`)
@@ -108,6 +108,9 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 - [x] Take checker, tried on the owner's four real recordings: it found the known 1% fast backing and the clipping,
       and called a mismatched score Bad
 - [x] Time map from score to recording (`align.rs`)
+- [x] Plucked recordings: a solo version of the score for YuE2 (`solo.rs`), a check that finds a bow and when it
+  comes in (`plucked.rs`), and playing on again from just before it (`takes.rs`). See "Learned about getting a plucked
+  sound". The owner has not listened to the new recordings yet
 
 **Service**
 - [x] Library, takes and progress stored as files (`library.rs`)
@@ -171,9 +174,30 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
   accepts a note an octave out.
 - "Clean" in a sketch's fingering or a take's checks says nothing about musical quality.
 - Both mandolin pictures show 6 tuning pegs instead of 8.
+- The "Steady" check loses its place in slow tunes whose bars are nearly alike. A four-minute lullaby that kept time,
+  one beat late, was marked as wandering by 6 seconds. The cursor that follows such a take can be off as well.
 - YuE2 gives no progress, so a recording only shows time elapsed.
 - The jig imports with 352 notes where the findings say 345. The ABC file really has 352; the findings counted the
   original note list.
+
+## Learned about getting a plucked sound
+
+Recordings kept coming out like a cello. About 170 takes, most of them short, with different settings showed:
+
+- **It is mostly the score, not the words.** Given a bare melody with long notes, YuE2 brings in something that can hold
+  them. The words "plucked", "crisp pick attack" and so on were already there and did not prevent it.
+- **What works, together:** picking chord notes under every long note and through long rests (`solo.rs`), writing the tune as one section, and
+  asking for a single unaccompanied player. In samples of 10 to 16 seconds, before any replaying, The Kesh went from 1
+  fully plucked take in 5 to 5 in 5. Scarborough Fair reached 4 in 5 with guitar wording; it had been 1 in 5.
+  Through the app, with replaying, all eight takes of three short tunes on the four instruments came out plucked
+  throughout, and the lullaby went from 35% bowed to between 1% and 3%.
+- **What isn't enough by itself:** stronger text guidance (`cfg_scale`; it also adds a noisy wash), plucked genres instead of "folk",
+  leaving out the chords, writing it an octave higher, picking long notes again on the same pitch, or a plucked lead-in.
+  The lead-in made it worse: YuE2 takes it as an accompaniment and brings in a soloist when the tune starts.
+- **A take often starts plucked and turns bowed.** YuE2 carries on in the sound it already has, so replaying from just
+  before the change is better than starting over.
+- **Telling them apart:** overtones of plucked notes fade by 25 to 45 dB a second, bowed ones by under 5. The limit is 14.
+  Steady soft strings behind clear plucking can pass.
 
 ## Learned about running YuE2 on Windows
 

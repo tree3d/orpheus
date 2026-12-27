@@ -5,6 +5,7 @@ answers each with one line: {"ok": ...} or {"error": "why"}.
 """
 
 import base64
+import dataclasses
 import functools
 import io
 import json
@@ -25,6 +26,7 @@ FILES = {
 GIB = 2**30
 # How YuE2 counts time.
 TOKENS_PER_SECOND = 25
+SAMPLE_RATE = 48000
 
 
 def download():
@@ -80,26 +82,28 @@ def draft(pipe, ask):
 def record(pipe, ask):
     import numpy
     import soundfile
+    from yue2.pipeline import SemanticResult
+    from yue2.protocol import CODEC_OFFSET
 
     usual = pipe.generation_config.semantic
     # Room for a slightly slow performance and the last note's ring.
     longest = min(int((ask["seconds"] * 1.02 + 2) * TOKENS_PER_SECOND), usual.max_tokens)
-    song = pipe(
-        ask["style"],
-        ask["lyrics"],
-        abc=ask["abc"],
-        cot="full",
-        seed=ask["seed"],
-        semantic_sampling={"min_tokens": min(longest, usual.min_tokens), "max_tokens": longest},
-    )
-    sound = song.audio
-    if song.semantic.truncated:
+    kept = ask["kept"][: longest - 1]
+    left = longest - len(kept)
+    sampling = dataclasses.replace(usual, min_tokens=min(left, max(0, usual.min_tokens - len(kept))), max_tokens=left)
+    plan = pipe.plan(ask["style"], ask["lyrics"], abc=ask["abc"], cot="full", seed=ask["seed"])
+    # `generate_semantic` can only start from the beginning. This is what it does, but going on from what was kept.
+    before = plan.prefix + [token + CODEC_OFFSET for token in kept]
+    composed, timing, unfinished = pipe._generate(before, sampling, ask["seed"], "semantic")
+    tokens = kept + [int(token) - CODEC_OFFSET for token in composed]
+    sound = pipe.decode(pipe.synthesize(SemanticResult(plan, tokens, timing, unfinished)))
+    if unfinished:
         # It was still playing, so fade out instead of breaking off.
-        fade = min(2 * song.sample_rate, len(sound))
+        fade = min(2 * SAMPLE_RATE, len(sound))
         sound[-fade:] *= numpy.linspace(1, 0, fade, dtype=sound.dtype)[:, None]
     flac = io.BytesIO()
-    soundfile.write(flac, sound, song.sample_rate, format="FLAC", subtype="PCM_24")
-    return {"flac": base64.b64encode(flac.getvalue()).decode()}
+    soundfile.write(flac, sound, SAMPLE_RATE, format="FLAC", subtype="PCM_24")
+    return {"flac": base64.b64encode(flac.getvalue()).decode(), "tokens": tokens}
 
 
 def listen(jobs, requests):

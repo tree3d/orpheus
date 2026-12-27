@@ -1,7 +1,10 @@
 //! Recordings YuE2 has made of a tune, each kept with the words, seed and score that made it, and checked.
 //! The checks catch faults in the sound. Whether it is any good is for a person to say.
 
-use std::sync::Arc;
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use serde::{Deserialize, Serialize};
 use tokio::{fs, sync::Mutex};
@@ -12,10 +15,18 @@ use crate::{
     error::{AppError, Result},
     instrument::Instrument,
     library::{Library, now, read_folder, read_json, write_file, write_json},
+    plucked,
+    solo::solo,
     time::to_f64,
     tune::Tune,
-    yue2::{self, Yue2},
+    yue2::{self, TOKENS_PER_SECOND, Yue2},
 };
+
+/// A trace of bowing this small is not worth playing a take again for.
+const TRACE: f64 = 0.03;
+/// How often to have a take played again from where a bow came in, and for how long to go on trying.
+const RETRIES: u64 = 5;
+const PATIENCE: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Take {
@@ -66,6 +77,9 @@ pub enum Verdict {
     Bad,
 }
 
+/// The name of the check for bowing.
+const PLUCKED: &str = "Plucked";
+
 pub struct Studio {
     pub library: Arc<Library>,
     pub yue2: Yue2,
@@ -103,7 +117,7 @@ impl Studio {
             instrument: instrument.id.clone(),
             style: yue2::style(&fitted, instrument, mood),
             seed,
-            abc: abc::write_for_yue2(&fitted),
+            abc: abc::write_for_yue2(&solo(&fitted, instrument)),
             tune: fitted,
             created,
             status: Status::Recording,
@@ -114,7 +128,7 @@ impl Studio {
         write_json(&self.library.take_path(&tune.id, &take.id, "json")?, &take).await?;
         let (studio, mut job) = (Arc::clone(self), take.clone());
         tokio::spawn(async move {
-            match studio.make(&tune.id, &job).await {
+            match studio.make(&tune.id, &job, instrument).await {
                 Ok(report) => (job.status, job.report) = (Status::Ready, Some(report)),
                 Err(e) => job.status = Status::Failed { reason: e.message },
             }
@@ -130,14 +144,43 @@ impl Studio {
         Ok(take)
     }
 
-    async fn make(&self, tune: &str, take: &Take) -> Result<Report> {
-        let flac = self.yue2.record(&take.abc, &take.style, take.seed, length(&take.tune)).await?;
-        self.library.tune(tune).await?;
+    /// YuE2 often starts out plucked and then brings in a bow. So when that happens, what came before is kept, and it
+    /// plays on from there again. The take with the fewest
+    /// other faults and then the least bowing wins.
+    async fn make(&self, tune: &str, take: &Take, instrument: &Instrument) -> Result<Report> {
+        let score = Arc::new(solo(&take.tune, instrument));
+        let started = Instant::now();
+        let mut best: Option<((usize, f64), Vec<u8>, Report)> = None;
+        let (mut kept, mut from, mut back) = (Vec::new(), 0.0, 0.0);
+        for again in 0..=RETRIES {
+            let seed = take.seed + again;
+            let performance = match self.yue2.record(&take.abc, &take.style, seed, length(&take.tune), &kept).await {
+                Ok(performance) => performance,
+                // A take with some bowing is better than none.
+                Err(e) if best.is_none() => return Err(e),
+                Err(_) => break,
+            };
+            self.library.tune(tune).await?;
+            let (score, flac) = (Arc::clone(&score), performance.flac);
+            let (report, bowing, flac) = tokio::task::spawn_blocking(move || check(&score, &flac).map(|(r, b)| (r, b, flac)))
+                .await
+                .map_err(|_| AppError::upstream("The recording arrived, but checking it failed."))??;
+            let faults = report.checks.iter().filter(|c| c.verdict == Verdict::Bad && c.name != PLUCKED).count();
+            if best.as_ref().is_none_or(|(least, ..)| (faults, bowing.share) < *least) {
+                best = Some(((faults, bowing.share), flac, report));
+            }
+            let more = bowing.share >= TRACE && started.elapsed() < PATIENCE;
+            let Some(bow) = bowing.first.filter(|_| more) else { break };
+            // The moment it is noticed is a little late. If going on from here failed before, go back further.
+            let at = (bow - 1.0).max(0.0);
+            back = if at < from + 1.0 { back + 2.0 } else { 0.0 };
+            from = at;
+            kept = performance.tokens;
+            kept.truncate(((at - back).max(0.0) * TOKENS_PER_SECOND) as usize);
+        }
+        let (_, flac, report) = best.expect("the first try either gives a take or returns");
         write_file(&self.library.take_path(tune, &take.id, "flac")?, &flac).await?;
-        let score = take.tune.clone();
-        tokio::task::spawn_blocking(move || check(&score, &flac))
-            .await
-            .map_err(|_| AppError::upstream("The recording arrived, but checking it failed."))?
+        Ok(report)
     }
 
     pub async fn judge(&self, tune: &str, id: &str, kept: Option<bool>) -> Result<Take> {
@@ -192,7 +235,15 @@ fn length(tune: &Tune) -> f64 {
     to_f64(tune.bar_length()) * 60.0 / tune.tempo * tune.unfold().bars.len() as f64
 }
 
-fn check(tune: &Tune, flac: &[u8]) -> Result<Report> {
+struct Bowing {
+    /// The part of the take that sounds bowed, from 0 to 1.
+    share: f64,
+    /// When that starts, in seconds.
+    first: Option<f64>,
+}
+
+/// `tune` is the tune as YuE2 was given it.
+fn check(tune: &Tune, flac: &[u8]) -> Result<(Report, Bowing)> {
     let sound = decode(flac)?;
     let seconds = sound.mono.len() as f64 / f64::from(sound.rate);
     let played = tune.unfold();
@@ -216,6 +267,21 @@ fn check(tune: &Tune, flac: &[u8]) -> Result<Report> {
 
     let found = align(tune, &sound.mono, sound.rate);
     let mut bar_starts = Vec::new();
+    // Where the score can't be followed, the notes are looked for on the beat.
+    let on_the_beat = || (0..=played.bars.len()).map(|b| b as f64 * wanted / played.bars.len() as f64).collect();
+    let starts = found.as_ref().filter(|f| f.likeness >= 0.55).map_or_else(on_the_beat, |f| f.bar_starts.clone());
+    let moments = plucked::listen(tune, &starts, &sound.mono, sound.rate);
+    let bowed: Vec<f64> = moments.iter().filter(|(_, bowed)| *bowed).map(|(at, _)| *at).collect();
+    let bowing = Bowing { share: bowed.len() as f64 / moments.len().max(1) as f64, first: bowed.first().copied() };
+    let (verdict, detail) = match bowing.first {
+        _ if moments.is_empty() => (Verdict::Doubtful, "Too few notes to tell whether they are plucked.".to_string()),
+        None => (Verdict::Good, "Sounds plucked throughout.".to_string()),
+        Some(first) => (
+            if bowing.share < 0.15 { Verdict::Doubtful } else { Verdict::Bad },
+            format!("{:.0}% sounds bowed, like a cello or fiddle, from {}:{:02}.", (bowing.share * 100.0).max(1.0), first as u64 / 60, first as u64 % 60),
+        ),
+    };
+    add(PLUCKED, verdict, detail);
     match found {
         Some(found) if found.likeness >= 0.55 => {
             let first = found.bar_starts[0];
@@ -265,7 +331,7 @@ fn check(tune: &Tune, flac: &[u8]) -> Result<Report> {
         }
         _ => add("Steady", Verdict::Bad, "The recording doesn't seem to follow the score.".into()),
     }
-    Ok(Report { seconds, checks, bar_starts })
+    Ok((Report { seconds, checks, bar_starts }, bowing))
 }
 
 #[cfg(test)]
@@ -281,7 +347,7 @@ mod tests {
         let flac = std::fs::read(std::env::var("TAKE_FLAC").unwrap()).unwrap();
         let sound = decode(&flac).unwrap();
         println!("likeness {:?}", align(&tune, &sound.mono, sound.rate).map(|a| a.likeness));
-        let report = check(&tune, &flac).unwrap();
+        let (report, _) = check(&tune, &flac).unwrap();
         for c in &report.checks {
             println!("{:?} {}: {}", c.verdict, c.name, c.detail);
         }

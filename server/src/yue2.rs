@@ -35,6 +35,8 @@ use crate::{
 const LONGEST_JOB: Duration = Duration::from_secs(30 * 60);
 /// How long the model stays loaded after a job, in case another follows.
 const IDLE: Duration = Duration::from_secs(5 * 60);
+/// How YuE2 counts time.
+pub const TOKENS_PER_SECOND: f64 = 25.0;
 const NO_WORDS: &str = "[Instrumental]\n";
 
 pub struct Yue2 {
@@ -51,6 +53,12 @@ struct Worker {
     requests: ChildStdin,
     answers: BufReader<ChildStdout>,
     last_used: Instant,
+}
+
+pub struct Performance {
+    pub flac: Vec<u8>,
+    /// What YuE2 composed, [`TOKENS_PER_SECOND`] of them, from which it made the sound.
+    pub tokens: Vec<u32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -156,19 +164,26 @@ impl Yue2 {
         Ok(tune)
     }
 
-    /// A FLAC recording of a score that lasts `seconds`. YuE2 has to be told, or it often improvises on after the end.
-    pub async fn record(&self, score: &str, style: &str, seed: u64, seconds: f64) -> Result<Vec<u8>> {
+    /// Records a score that lasts `seconds`. YuE2 has to be told, or it often improvises on after the end.
+    /// `kept` is the start of an earlier performance to go on from, or nothing.
+    pub async fn record(&self, score: &str, style: &str, seed: u64, seconds: f64, kept: &[u32]) -> Result<Performance> {
         #[derive(Deserialize)]
         struct Song {
             flac: String,
+            tokens: Vec<u32>,
         }
-        let job = json!({ "do": "record", "style": style, "lyrics": NO_WORDS, "abc": score, "seed": seed, "seconds": seconds });
+        let job = json!({
+            "do": "record", "style": style, "lyrics": NO_WORDS, "abc": score, "seed": seed, "seconds": seconds, "kept": kept,
+        });
         let song: Song = self.ask(job).await?;
-        BASE64_STANDARD.decode(song.flac).map_err(|_| AppError::upstream("YuE2's recording arrived damaged."))
+        let flac =
+            BASE64_STANDARD.decode(song.flac).map_err(|_| AppError::upstream("YuE2's recording arrived damaged."))?;
+        Ok(Performance { flac, tokens: song.tokens })
     }
 }
 
-/// The words YuE2 gets. They say how the sound is made, and name no instrument that shouldn't be heard.
+/// The words YuE2 gets. They say how the sound is made, ask for a single player, and name no instrument that
+/// shouldn't be heard.
 pub fn style(tune: &Tune, instrument: &Instrument, mood: &str) -> String {
     let beats = if tune.is_compound() { tune.tempo / 1.5 } else { tune.tempo };
     let speed = if beats < 76.0 { "slow" } else if beats < 116.0 { "moderate" } else { "lively" };
@@ -179,7 +194,7 @@ pub fn style(tune: &Tune, instrument: &Instrument, mood: &str) -> String {
     let mood = mood.trim();
     let mood = if mood.is_empty() { String::new() } else { format!("{mood}, ") };
     format!(
-        "Instrumental, {speed} {}/{} folk tune, {}, {mood}{mode}, acoustic, no vocals, {beats:.0} BPM",
-        tune.metre.0, tune.metre.1, instrument.sounds_like,
+        "Instrumental, {}, {speed}, {mood}{mode}, folk, sparse, intimate, {beats:.0} BPM",
+        instrument.sounds_like,
     )
 }

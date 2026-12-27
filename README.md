@@ -56,6 +56,9 @@ computer. YuE2 runs entirely on your own machine, with no account or cloud servi
   the four-minute one. Slower cards take longer.
 - **Not tested.** Orpheus has only run YuE2 on Windows 11 with an RTX 5090. Linux is what YuE2's authors use. RTX 20
   cards may work. AMD, Intel and Apple GPUs don't work with this setup.
+- **Plucked, not bowed.** YuE2 likes to bring in a cello or fiddle. Orpheus gives it the tune the way a solo player would
+  play it, picking the chord under long notes, and has a part that still sounds bowed played again. That can take
+  several minutes for a long tune. The tune itself doesn't change.
 - YuE2 leaves the GPU five minutes after its last job. Until then it keeps the model ready.
 
 ### Install it

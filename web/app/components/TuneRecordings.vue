@@ -106,8 +106,8 @@ function jump(bar: number) {
       <div>
         <h2>Hear it played</h2>
         <p>
-          YuE2 performs the score as a full recording, usually in a minute or two. It is more musical than the practice sound, but every take is different, and
-          you can't slow it down or mute a part.
+          YuE2 performs the score the way a solo player would, picking the chord under long notes. If a cello or fiddle creeps in, Orpheus has that part played
+          again, so a take can need several minutes. Every take is different, and you can't slow it down or mute a part.
         </p>
       </div>
       <form v-if="extras?.yue2.ready" @submit.prevent="record">

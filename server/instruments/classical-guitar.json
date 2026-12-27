@@ -8,5 +8,5 @@
   "fingers": [1, 2, 3, 4],
   "written_octaves_up": 1,
   "voice": { "ring": 2.6, "damping": 0.5, "brightness": 0.45, "pick_position": 0.22, "double_course": false, "body": [[105, 5.0, 3.0], [210, 4.0, 2.5], [2600, 3.0, 1.0]] },
-  "sounds_like": "solo nylon-string classical guitar, plucked nylon strings, fingerpicked, crisp pick attack, natural string decay"
+  "sounds_like": "solo classical guitar, fingerstyle guitar, unaccompanied, plucked nylon strings, fingerpicked arpeggios, crisp attack, natural string decay, guitar only"
 }
