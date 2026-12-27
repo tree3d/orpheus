@@ -149,6 +149,7 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 - [x] The same pinned bar of keys in Practice, Workshop and Recordings (`DeckBar.vue`). In the Workshop it always shows
   Save and Delete, and says when something isn't saved. Ctrl S, Ctrl Z and the space bar work there too
 - [x] Workshop: note editor and arranger (`TuneWorkshop.vue`, `NoteGrid.vue`)
+- [x] The grid holds still while a note is dragged. In 0.1.0 it grew at the top meanwhile, and the note ran away
 - [x] Recordings: render, check results, follow the cursor, jump by bar (`TuneRecordings.vue`)
 - [x] Phone width: no sideways overflow on library, practice or compose
 - [~] Keyboard and reduced motion: built in, only the space bar and the note editor's keys were tried

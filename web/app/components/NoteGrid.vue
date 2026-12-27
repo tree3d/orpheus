@@ -20,11 +20,22 @@ const bar = computed(() => barTicks(props.tune))
 const bars = computed(() => barCount(props.tune))
 const perTick = computed(() => (props.tune.metre[1] === 8 ? 58 : 50) / 96)
 const width = computed(() => bars.value * bar.value * perTick.value)
-const range = computed(() => {
+const fitting = computed(() => {
   const pitches = props.notes.map((n) => n.pitch)
   const [low, high] = pitches.length ? [Math.min(...pitches), Math.max(...pitches)] : [57, 76]
   return { low: low - 5, high: high + 5 }
 })
+/** The rows as they were when a drag began. If they grew during it, the note would run away from the pointer. */
+const held = shallowRef<{ low: number; high: number } | null>(null)
+const range = computed(() => held.value ?? fitting.value)
+
+/** New rows at the top push the rest down. Scrolling along keeps the notes where they were on the screen. */
+async function inPlace(change: () => void) {
+  const before = range.value.high
+  change()
+  await nextTick()
+  window.scrollBy({ top: (range.value.high - before) * ROW, behavior: 'instant' })
+}
 const tonic = computed(() => {
   const { tonic } = props.tune.key
   return { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[tonic[0]!]! + (tonic.endsWith('#') ? 1 : tonic.endsWith('b') ? 11 : 0)
@@ -58,6 +69,7 @@ function press(event: PointerEvent) {
   const hit = props.notes.findIndex((n) => n.pitch === pitch && ticks >= n.at && ticks < n.at + n.dur)
   grid.value!.setPointerCapture(event.pointerId)
   grid.value!.focus({ preventScroll: true })
+  held.value = fitting.value
   if (hit >= 0) {
     const note = props.notes[hit]!
     selected.value = note.at
@@ -76,11 +88,16 @@ function move(event: PointerEvent) {
   if (!drag) return
   const { ticks, pitch } = spot(event)
   const at = Math.max(0, Math.min(snap(ticks - drag.grip + props.step / 2), end.value - drag.note.dur))
-  const next = { ...drag.note, at: drag.grip || drag.moved ? at : drag.note.at, pitch: Math.min(100, Math.max(28, drag.note.pitch + pitch - drag.pitch)) }
+  const next = { ...drag.note, at: drag.grip || drag.moved ? at : drag.note.at, pitch: Math.min(100, range.value.high, Math.max(28, range.value.low, drag.note.pitch + pitch - drag.pitch)) }
   if (!drag.moved && next.pitch === drag.note.pitch && Math.abs(next.at - drag.note.at) < props.step) return
   drag.moved = true
   selected.value = next.at
   emit('change', place(drag.rest, next))
+}
+
+function release() {
+  drag = null
+  void inPlace(() => (held.value = null))
 }
 
 function onKey(event: KeyboardEvent) {
@@ -92,7 +109,7 @@ function onKey(event: KeyboardEvent) {
     const moved = { ...note, ...next }
     if (moved.at < 0 || moved.dur < 12 || moved.at + moved.dur > end.value) return
     selected.value = moved.at
-    emit('change', place(rest, moved))
+    void inPlace(() => emit('change', place(rest, moved)))
   }
   const actions: Record<string, () => void> = {
     ArrowUp: () => change({ pitch: note.pitch + (event.shiftKey ? 12 : 1) }),
@@ -152,8 +169,8 @@ useEveryFrame(() => {
           :style="{ height: `${rows.length * ROW}px` }"
           @pointerdown="press"
           @pointermove="move"
-          @pointerup="drag = null"
-          @pointercancel="drag = null"
+          @pointerup="release"
+          @pointercancel="release"
           @keydown="onKey"
         >
           <i v-for="(row, r) in rows" :key="row.pitch" class="lane" :class="{ out: !row.inKey, home: row.home }" :style="{ top: `${r * ROW}px` }" />
