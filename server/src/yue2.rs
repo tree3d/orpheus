@@ -42,6 +42,8 @@ pub struct Yue2 {
     pub python: PathBuf,
     pub script: PathBuf,
     pub models: PathBuf,
+    /// What to tell someone who hasn't installed it.
+    help: &'static str,
     /// Holding this is having the GPU: there is one job at a time.
     worker: Arc<Mutex<Option<Worker>>>,
 }
@@ -83,18 +85,19 @@ impl Worker {
 }
 
 impl Yue2 {
-    pub fn new(python: PathBuf, script: PathBuf, models: PathBuf) -> Self {
-        Self { python, script, models, worker: Arc::default() }
+    pub fn new(python: PathBuf, script: PathBuf, models: PathBuf, help: &'static str) -> Self {
+        Self { python, script, models, help, worker: Arc::default() }
     }
 
     /// Looks without starting anything, so asking costs nothing.
     pub async fn health(&self) -> Health {
         let missing = |detail: &str| Health { ready: false, detail: detail.into() };
+        let install = |what: &str| Health { ready: false, detail: format!("{what} {}", self.help) };
         if !self.python.is_file() {
-            return missing("YuE2 isn't installed. The README explains how.");
+            return install("YuE2 isn't installed.");
         }
         if !["YuE2-3B", "YuE2-Vae"].iter().all(|m| self.models.join(m).join("model.safetensors").is_file()) {
-            return missing("YuE2's model files aren't downloaded yet. The README explains how.");
+            return install("YuE2's model files aren't downloaded yet.");
         }
         let gpu = Command::new("nvidia-smi").args(["--query-gpu=name", "--format=csv,noheader"]).output().await;
         match gpu {

@@ -1,4 +1,4 @@
-// Makes the app's pictures through the local image gateway and writes them, resized, to web/public/art.
+// Makes the app's pictures with an image service, and writes them, resized, to web/public/art.
 //   node generate.mjs              everything that does not exist yet
 //   node generate.mjs orpheus ...  just these, again
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'

@@ -1,0 +1,32 @@
+# Pushing a tag such as v0.1.0 builds the Windows download and puts it in a draft release, to be looked at and
+# published by hand.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check that the tag and the version agree
+        shell: pwsh
+        run: |
+          $version = ([regex]'(?m)^version = "(.+)"').Match((Get-Content -Raw server/Cargo.toml)).Groups[1].Value
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME, but server/Cargo.toml says $version." }
+      - name: Build the download
+        shell: pwsh
+        run: ./tools/release/package.ps1
+      - name: Draft the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-Item dist/*.zip) --draft --title "Orpheus $env:GITHUB_REF_NAME" --generate-notes

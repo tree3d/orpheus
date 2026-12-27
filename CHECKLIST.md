@@ -4,9 +4,8 @@ The live state of the build, kept so that anyone can stop it or take it over at 
 
 **Marks:** `[x]` done and checked · `[~]` started, not finished or not checked · `[ ]` not started
 
-**Last updated:** 2026-12-27, small fixes from the owner's first use
-**Working on now:** nothing. Next: the owner listens and plays, then see "What could come next"
-Nothing has been pushed.
+**Last updated:** 2026-12-27, first public version prepared
+**Working on now:** nothing. Next: hear what players say, then see "What could come next"
 
 ---
 
@@ -18,12 +17,12 @@ Nothing has been pushed.
 
 ### Outside things it relies on
 
-| Thing | Where | Needed for | State |
-|---|---|---|---|
-| Image gateway | `http://127.0.0.1:3000` | Making pictures (build time only) | Running |
-| YuE2 | `yue2/.venv` and `yue2/models` (not in git, 10 GB) | Optional: AI plans and recordings | Installed, RTX 5090 |
-| LilyPond | `PATH` or `ORPHEUS_LILYPOND` | Optional: PDF printing | **Not installed on this machine.** Tested with a temporary copy of 2.26.0 |
-| Node 24, Rust 1.99 | installed | Building | OK |
+| Thing | Where | Needed for |
+|---|---|---|
+| Node 22+, Rust 1.88+ | installed | Building |
+| YuE2 | see the README | Optional: tunes from a description, recordings, bands |
+| LilyPond | `PATH` or `ORPHEUS_LILYPOND` | Optional: PDF files. Tested with 2.26.0 |
+| An image service | `ORPHEUS_GATEWAY` | Only to make new pictures with `tools/assets` |
 
 The app must work without any of the optional ones.
 
@@ -43,17 +42,17 @@ tiles of its animal, bar by bar.
 
 | Decision | Why |
 |---|---|
-| The tune's note list is the only source of truth; score, tab, audio, MIDI and ABC all derive from it | Finding 1: it is why they agree note for note |
+| The tune's note list is the only source of truth; score, tab, audio, MIDI and ABC all derive from it | It is why they agree note for note |
 | Times are exact fractions of a quarter note, sent as strings such as `"3/2"` | Bar arithmetic can't drift; triplets survive |
 | Tunes store repeats folded, and the server unfolds them for sound | Print folded, play unfolded |
 | Practice audio is synthesised in Rust as separate stems on one clock | Any tempo, loop or mute is just another render |
-| YuE2 is optional; none of its code or weights are in this repo | CC BY-NC 4.0; see findings section 6 |
+| YuE2 is optional; none of its code or weights are in this repo | Its licence is CC BY-NC 4.0, for non-commercial use only |
 | Rust starts, queues, times and stops YuE2 (`yue2.rs`); only a small script is Python (`yue2/worker.py`) | YuE2 is a PyTorch package. Rewriting the model in Rust would put code derived from its licence in this repo |
 | The worker stops after five idle minutes, after any failure, and when whoever asked leaves the page | Ending the process is the one sure way to free the GPU |
 | ABC reader and writer are our own | Same licence reason |
 | Tunes, takes and progress are plain files, not a database | Easy to read, copy and share |
 | Tile colour means the fretting finger | The colour teaches something |
-| Pictures use `gpt-image-2.5-sunburst-2026-09-08` | The pinned Sunburst snapshot in the gateway |
+| Pictures use `gpt-image-2.5-sunburst-2026-09-08` | A pinned version, so that new pictures match the old ones |
 | Nuxt runs as a client-only app that the Rust server can also serve | One process to run once built |
 
 ### Learned about YuE2's ABC (from two live plans, seeds 7 and 8)
@@ -101,11 +100,11 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 - [x] LilyPond source and PDF: six tunes engraved cleanly with 2.26.0, PDF saved from the browser
 
 **YuE2 (optional)**
-- [x] Runs without the gateway (`yue2.rs`, `yue2/worker.py`): plan, render, queue, leaving mid-job, killed server, too
+- [x] Runs YuE2 by itself (`yue2.rs`, `yue2/worker.py`): plan, render, queue, leaving mid-job, killed server, too
       little memory, not installed, and stopping when idle all tried live
 - [ ] Tried on Linux, or on a real card with less than 32 GB
 - [x] Recordings stored with their style, seed and ABC (`takes.rs`). One real take of The Kesh made and checked
-- [x] Take checker, tried on the owner's four real recordings: it found the known 1% fast backing and the clipping,
+- [x] Take checker, tried on four real recordings: it found the known 1% fast backing and the clipping,
       and called a mismatched score Bad
 - [x] Time map from score to recording (`align.rs`)
 - [x] Backgrounds to practise over: chords without the melody (`band.rs`), finding the beat (`beat.rs`), and stretching
@@ -114,7 +113,7 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
   Bands with a good check landed within 10 ms of the click at full tempo and 25 ms at 60%, measured separately
 - [x] Plucked recordings: a solo version of the score for YuE2 (`solo.rs`), a check that finds a bow and when it
   comes in (`plucked.rs`), and playing on again from just before it (`takes.rs`). See "Learned about getting a plucked
-  sound". The owner has not listened to the new recordings yet
+  sound". Judged by measurement; more ears are welcome
 
 **Service**
 - [x] Library, takes and progress stored as files (`library.rs`)
@@ -159,11 +158,15 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 - [x] Whole app used in a browser, with screenshots checked
 - [x] README: run it, YuE2 credit and licence note
 - [x] `.gitignore`
-- [x] Commit
+- [x] MIT licence
+- [x] Windows download that runs from any folder (`tools/release`), tried with an empty user folder
+- [x] Tests on every push, on Windows and Linux, and a draft release for every version tag (`.github/workflows`)
+- [ ] An icon for the program, and a signature so that Windows doesn't warn about it
+- [ ] macOS and Linux downloads. Nobody has tried Orpheus there
 
 ## What could come next
 
-- [ ] Exercises written around what the player keeps missing (findings, teaching feature 6)
+- [ ] Exercises written around what the player keeps missing
 - [ ] The same tune at several difficulty levels side by side. "Simplify" makes one easier version today
 - [ ] Fold repeated bars in YuE2 drafts, which come out long and written in full
 - [ ] Show the harmony line in the tile view, not only play it
@@ -172,9 +175,8 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 
 ---
 
-## Open questions for the owner
+## Open questions for players
 
-- **Licence for this code.** None chosen yet. Without one, others have no clear permission to reuse it.
 - **Listening.** Automated checks can't say whether it sounds good. A person has to listen to the synth and sketches.
 
 - **Fingering.** Every note is right, but no player has said whether the hand positions are comfortable.
@@ -187,11 +189,9 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 - Both mandolin pictures show 6 tuning pegs instead of 8.
 - The "Steady" check loses its place in slow tunes whose bars are nearly alike. A four-minute lullaby that kept time,
   one beat late, was marked as wandering by 6 seconds. The cursor that follows such a take can be off as well.
-- A background for the four-minute lullaby has not been made: other programs held most of the GPU, and tunes that long
-  need about 12 GB free. Strings can come out with a soft beat, and the page says so.
+- Backgrounds for tunes of four minutes are untested; they need about 12 GB of free GPU memory. Strings can come out
+  with a soft beat, and the page says so.
 - YuE2 gives no progress, so a recording only shows time elapsed.
-- The jig imports with 352 notes where the findings say 345. The ABC file really has 352; the findings counted the
-  original note list.
 
 ## Learned about getting a plucked sound
 
@@ -220,4 +220,4 @@ Recordings kept coming out like a cello. About 170 takes, most of them short, wi
 - The same seed does not give the same result twice.
 - YuE2 often improvises on after the end of a score: The Kesh lasts 38 seconds, and takes came out up to 147 seconds
   long, with the tune itself played correctly first. So Orpheus tells it how long the tune is, and fades out if it is
-  still playing. Takes made before that, through the gateway, can still run long.
+  still playing.

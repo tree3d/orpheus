@@ -10,3 +10,4 @@ yue2/.venv/
 yue2/models/
 __pycache__/
 AGENTS.md
+dist/

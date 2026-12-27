@@ -1,0 +1,26 @@
+ORPHEUS
+Make instrumental tunes and learn to play them.
+
+START
+  Double-click Orpheus.exe. A window opens, and then Orpheus in your browser.
+  Leave the window open while you play. Closing it stops Orpheus.
+
+  The first time, Windows may say it protected your PC, because Orpheus isn't
+  signed by a registered company. Press "More info", then "Run anyway".
+
+RECORDINGS AND BANDS (OPTIONAL)
+  Double-click "Install AI music". You need an NVIDIA graphics card with 12 GB
+  of memory or more, and about 13 GB of free disk space.
+
+YOUR TUNES
+  They are kept in %LOCALAPPDATA%\Orpheus\data, as plain files. Paste that into
+  the address bar of a folder window to see them, and copy it to back them up.
+
+A NEW VERSION
+  Unpack it anywhere and delete the old folder. Your tunes stay where they are.
+
+REMOVE IT
+  Delete this folder and %LOCALAPPDATA%\Orpheus. The second one has your tunes.
+
+Orpheus is free software under the MIT licence. See LICENSE.txt, and
+THIRD-PARTY.txt for the work of others inside it.
