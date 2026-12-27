@@ -46,12 +46,17 @@ fn find_lilypond() -> Option<PathBuf> {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap_or(Path::new("."));
-    let data = env::var_os("ORPHEUS_DATA").map_or_else(|| project.join("data"), PathBuf::from);
-    let web = env::var_os("ORPHEUS_WEB").map_or_else(|| project.join("web/.output/public"), PathBuf::from);
+    let folder = |name: &str, default: &str| env::var_os(name).map_or_else(|| project.join(default), PathBuf::from);
+    let data = folder("ORPHEUS_DATA", "data");
+    let web = folder("ORPHEUS_WEB", "web/.output/public");
     let port: u16 = setting("ORPHEUS_PORT", "5758").parse()?;
 
     let library = Arc::new(Library::open(data.clone()).await.map_err(|e| e.message)?);
-    let yue2 = Yue2::new(setting("ORPHEUS_GATEWAY", "http://127.0.0.1:3000"));
+    let yue2 = Yue2::new(
+        folder("ORPHEUS_YUE2_PYTHON", if cfg!(windows) { "yue2/.venv/Scripts/python.exe" } else { "yue2/.venv/bin/python" }),
+        project.join("yue2/worker.py"),
+        folder("ORPHEUS_YUE2_MODELS", "yue2/models"),
+    );
     let app = App {
         studio: Arc::new(Studio::new(Arc::clone(&library), yue2)),
         library,

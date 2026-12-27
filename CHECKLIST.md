@@ -4,9 +4,9 @@ The live state of the build, kept so that anyone can stop it or take it over at 
 
 **Marks:** `[x]` done and checked · `[~]` started, not finished or not checked · `[ ]` not started
 
-**Last updated:** 2026-12-27, first version complete and tested in a browser
+**Last updated:** 2026-12-27, YuE2 now runs inside Orpheus, without the gateway
 **Working on now:** nothing. Next: the owner listens and plays, then see "What could come next"
-The first version is committed on `master`. Nothing has been pushed.
+Everything so far is committed on `master`. Nothing has been pushed.
 
 ---
 
@@ -21,7 +21,7 @@ The first version is committed on `master`. Nothing has been pushed.
 | Thing | Where | Needed for | State |
 |---|---|---|---|
 | Image gateway | `http://127.0.0.1:3000` | Making pictures (build time only) | Running |
-| YuE2 through the same gateway | `/v1/music/*` | Optional: AI plans and recordings | Ready, RTX 5090 |
+| YuE2 | `yue2/.venv` and `yue2/models` (not in git, 10 GB) | Optional: AI plans and recordings | Installed, RTX 5090 |
 | LilyPond | `PATH` or `ORPHEUS_LILYPOND` | Optional: PDF printing | **Not installed on this machine.** Tested with a temporary copy of 2.26.0 |
 | Node 24, Rust 1.99 | installed | Building | OK |
 
@@ -47,7 +47,9 @@ tiles of its animal, bar by bar.
 | Times are exact fractions of a quarter note, sent as strings such as `"3/2"` | Bar arithmetic can't drift; triplets survive |
 | Tunes store repeats folded, and the server unfolds them for sound | Print folded, play unfolded |
 | Practice audio is synthesised in Rust as separate stems on one clock | Any tempo, loop or mute is just another render |
-| YuE2 sits behind a small optional adapter; none of its code or weights are in this repo | CC BY-NC 4.0; see findings section 6 |
+| YuE2 is optional; none of its code or weights are in this repo | CC BY-NC 4.0; see findings section 6 |
+| Rust starts, queues, times and stops YuE2 (`yue2.rs`); only a small script is Python (`yue2/worker.py`) | YuE2 is a PyTorch package. Rewriting the model in Rust would put code derived from its licence in this repo |
+| The worker stops after five idle minutes, after any failure, and when whoever asked leaves the page | Ending the process is the one sure way to free the GPU |
 | ABC reader and writer are our own | Same licence reason |
 | Tunes, takes and progress are plain files, not a database | Easy to read, copy and share |
 | Tile colour means the fretting finger | The colour teaches something |
@@ -79,7 +81,7 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 ## 2. Rust server (`server`)
 
 `cargo run` serves `http://127.0.0.1:5758`. Settings: `ORPHEUS_PORT`, `ORPHEUS_DATA`, `ORPHEUS_WEB`,
-`ORPHEUS_GATEWAY`, `ORPHEUS_LILYPOND`. 34 tests pass, clippy is clean.
+`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 34 tests pass, clippy is clean.
 
 **Core**
 - [x] Tune model: fractions, sections, repeats, endings, validation (`tune.rs`, `time.rs`, `theory.rs`)
@@ -99,7 +101,9 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 - [x] LilyPond source and PDF: six tunes engraved cleanly with 2.26.0, PDF saved from the browser
 
 **YuE2 (optional)**
-- [x] Gateway adapter (`yue2.rs`): health, plan and render all tried live
+- [x] Runs without the gateway (`yue2.rs`, `yue2/worker.py`): plan, render, queue, leaving mid-job, killed server, too
+      little memory, not installed, and stopping when idle all tried live
+- [ ] Tried on Linux, or on a real card with less than 32 GB
 - [x] Recordings stored with their style, seed and ABC (`takes.rs`). One real take of The Kesh made and checked
 - [x] Take checker, tried on the owner's four real recordings: it found the known 1% fast backing and the clipping,
       and called a mismatched score Bad
@@ -170,3 +174,13 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 - YuE2 gives no progress, so a recording only shows time elapsed.
 - The jig imports with 352 notes where the findings say 345. The ABC file really has 352; the findings counted the
   original note list.
+
+## Learned about running YuE2 on Windows
+
+- PyTorch for Windows has no FlashAttention, though it lists it. `worker.py` works around that in two places: composing
+  uses cuDNN, and making the sound works in blocks of 512. Without the blocks a four-minute tune needed over 19 GB.
+- Loading PyTorch hangs if standard input is a pipe that another thread is reading. The worker keeps its pipes private.
+- The same seed does not give the same result twice.
+- YuE2 often improvises on after the end of a score: The Kesh lasts 38 seconds, and takes came out up to 147 seconds
+  long, with the tune itself played correctly first. So Orpheus tells it how long the tune is, and fades out if it is
+  still playing. Takes made before that, through the gateway, can still run long.

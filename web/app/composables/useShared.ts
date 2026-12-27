@@ -12,7 +12,7 @@ export function useInstruments() {
 
 export function useExtras() {
   const extras = useState<Extras | null>('extras', () => null)
-  // The gateway may be started later, so ask again each time until it is ready.
+  // YuE2 may be installed while the page is open, so ask again each time until it is ready.
   if (!extras.value?.yue2.ready) api.extras().then((e) => (extras.value = e), () => {})
   return extras
 }

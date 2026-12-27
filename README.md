@@ -31,7 +31,47 @@ http://127.0.0.1:5757 and reloads as you type.
 | Extra | What it adds | How |
 |---|---|---|
 | [LilyPond](https://lilypond.org) | "Save PDF" instead of the browser's own printing | Put it on your `PATH`, or set `ORPHEUS_LILYPOND` to the program |
-| YuE2 | Tunes from a description, and full recordings | Run a music gateway and set `ORPHEUS_GATEWAY` (default `http://127.0.0.1:3000`) |
+| YuE2 | Tunes from a description, and full recordings | Needs an NVIDIA GPU, see below |
+
+## AI tunes and recordings (YuE2)
+
+**You only need a GPU for this part.** Sketches, practice, playback, listening, editing and exports run on any ordinary
+computer. YuE2 runs entirely on your own machine, with no account or cloud service.
+
+### What your computer needs
+
+| | Minimum | Recommended |
+|---|---|---|
+| Graphics card | NVIDIA with 12 GB of memory, RTX 30 series or newer | NVIDIA with 24 GB, which is what YuE2's authors ask for |
+| NVIDIA driver | 580 or newer | The latest |
+| System memory | 16 GB | 32 GB |
+| Free disk space | 13 GB | 13 GB, on an SSD |
+| System | Windows 11 or Linux, 64-bit | |
+| Python | 3.12 | |
+
+- **How the minimum was found.** On an RTX 5090 limited to what a 12 GB card can offer, a four-minute tune recorded
+  with a peak of 10 GB. A 10 GB limit was enough for a 40-second tune but not for the long one, and 8 GB was too little
+  for either. No real card of those sizes has been tried yet.
+- **Speed.** At those limits, the RTX 5090 took about 25 seconds for the 40-second tune and two and a half minutes for
+  the four-minute one. Slower cards take longer.
+- **Not tested.** Orpheus has only run YuE2 on Windows 11 with an RTX 5090. Linux is what YuE2's authors use. RTX 20
+  cards may work. AMD, Intel and Apple GPUs don't work with this setup.
+- YuE2 leaves the GPU five minutes after its last job. Until then it keeps the model ready.
+
+### Install it
+
+From this folder on Windows:
+
+```sh
+python -m venv yue2/.venv
+yue2/.venv/Scripts/python -m pip install -r yue2/requirements.txt
+yue2/.venv/Scripts/python yue2/worker.py download
+```
+
+On Linux, write `bin` instead of `Scripts`. The last two steps download about 2 GB and 7.8 GB. Orpheus finds YuE2 by
+itself the next time you open a page.
+
+YuE2 is licensed for **non-commercial use only** (CC BY-NC 4.0).
 
 ### Settings
 
@@ -40,6 +80,10 @@ http://127.0.0.1:5757 and reloads as you type.
 | `ORPHEUS_PORT` | `5758` |
 | `ORPHEUS_DATA` | `data` in this folder |
 | `ORPHEUS_WEB` | `web/.output/public` |
+| `ORPHEUS_LILYPOND` | `lilypond` on your `PATH` |
+| `ORPHEUS_YUE2_PYTHON` | the Python in `yue2/.venv` |
+| `ORPHEUS_YUE2_MODELS` | `yue2/models` |
+| `ORPHEUS_YUE2_MEMORY` | the card's memory in GB, at most 24. Set it lower to leave room for other programs |
 
 ## How it fits together
 
@@ -48,9 +92,10 @@ and ABC are all worked out from it, so they always agree.
 
 ```text
 web/       Nuxt app: pages, player, microphone listening
-server/    Rust: everything musical, storage, and the YuE2 adapter
+server/    Rust: everything musical, storage, and running YuE2
   instruments/   one file per instrument: tuning, reach, sound
   starters/      the tunes a new library begins with
+yue2/      the small Python script that calls YuE2, which only exists as a Python package
 tools/     how the pictures were made
 data/      your tunes, recordings and progress, as plain files (not in git)
 ```

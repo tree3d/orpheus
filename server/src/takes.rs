@@ -69,15 +69,13 @@ pub enum Verdict {
 pub struct Studio {
     pub library: Arc<Library>,
     pub yue2: Yue2,
-    /// The GPU does one job at a time.
-    gpu: Mutex<()>,
     /// Takes being made by this process, to tell them from ones a restart cut off.
     busy: Mutex<Vec<String>>,
 }
 
 impl Studio {
     pub fn new(library: Arc<Library>, yue2: Yue2) -> Self {
-        Self { library, yue2, gpu: Mutex::default(), busy: Mutex::default() }
+        Self { library, yue2, busy: Mutex::default() }
     }
 
     pub async fn takes(&self, tune: &str) -> Result<Vec<Take>> {
@@ -133,14 +131,11 @@ impl Studio {
     }
 
     async fn make(&self, tune: &str, take: &Take) -> Result<Report> {
-        let recording = {
-            let _turn = self.gpu.lock().await;
-            self.yue2.record(&take.abc, &take.style, take.seed).await?
-        };
+        let flac = self.yue2.record(&take.abc, &take.style, take.seed, length(&take.tune)).await?;
         self.library.tune(tune).await?;
-        write_file(&self.library.take_path(tune, &take.id, "flac")?, &recording.flac).await?;
+        write_file(&self.library.take_path(tune, &take.id, "flac")?, &flac).await?;
         let score = take.tune.clone();
-        tokio::task::spawn_blocking(move || check(&score, &recording.flac, recording.truncated))
+        tokio::task::spawn_blocking(move || check(&score, &flac))
             .await
             .map_err(|_| AppError::upstream("The recording arrived, but checking it failed."))?
     }
@@ -192,17 +187,20 @@ fn decode(flac: &[u8]) -> Result<Sound> {
     Ok(Sound { mono, rate: info.sample_rate, clipped })
 }
 
-fn check(tune: &Tune, flac: &[u8], truncated: bool) -> Result<Report> {
+/// How many seconds a tune lasts, repeats included.
+fn length(tune: &Tune) -> f64 {
+    to_f64(tune.bar_length()) * 60.0 / tune.tempo * tune.unfold().bars.len() as f64
+}
+
+fn check(tune: &Tune, flac: &[u8]) -> Result<Report> {
     let sound = decode(flac)?;
     let seconds = sound.mono.len() as f64 / f64::from(sound.rate);
     let played = tune.unfold();
-    let bar_seconds = to_f64(tune.bar_length()) * 60.0 / tune.tempo;
-    let wanted = bar_seconds * played.bars.len() as f64;
+    let wanted = length(tune);
     let mut checks = Vec::new();
     let mut add = |name: &str, verdict, detail: String| checks.push(Check { name: name.into(), verdict, detail });
 
-    let short = wanted - seconds;
-    let (verdict, detail) = if truncated || short > wanted * 0.08 {
+    let (verdict, detail) = if seconds < wanted * 0.92 {
         (Verdict::Bad, format!("Stops after {seconds:.0} of about {wanted:.0} seconds."))
     } else {
         (Verdict::Good, format!("{seconds:.0} seconds, as the score asks."))
@@ -283,7 +281,7 @@ mod tests {
         let flac = std::fs::read(std::env::var("TAKE_FLAC").unwrap()).unwrap();
         let sound = decode(&flac).unwrap();
         println!("likeness {:?}", align(&tune, &sound.mono, sound.rate).map(|a| a.likeness));
-        let report = check(&tune, &flac, false).unwrap();
+        let report = check(&tune, &flac).unwrap();
         for c in &report.checks {
             println!("{:?} {}: {}", c.verdict, c.name, c.detail);
         }

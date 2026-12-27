@@ -6,3 +6,7 @@ web/.output/
 tools/assets/raw/
 *.log
 web/dist
+yue2/.venv/
+yue2/models/
+__pycache__/
+AGENTS.md

@@ -1,13 +1,27 @@
-//! The optional AI side: YuE2, reached through a local gateway. Orpheus works without it.
+//! The optional AI side: YuE2, run on this computer's own GPU. Orpheus works without it.
+//!
+//! YuE2 is a Python package, so a small script (`yue2/worker.py`) calls it, and this file runs that script: it starts
+//! it when first needed, gives it one job at a time, and stops it when it has been idle, which frees the GPU.
 //!
 //! YuE2 itself is not part of this project. Its weights and code are licensed CC BY-NC 4.0 by its authors, and
 //! each user installs them separately.
 
-use std::time::Duration;
+use std::{
+    path::PathBuf,
+    process::Stdio,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    process::{Child, ChildStdin, ChildStdout, Command},
+    sync::Mutex,
+    time::{sleep, timeout},
+};
 
 use crate::{
     abc,
@@ -17,9 +31,26 @@ use crate::{
     tune::{Origin, Tune},
 };
 
+/// A long recording says nothing until it is finished, and slower GPUs need far longer, so this has to be generous.
+const LONGEST_JOB: Duration = Duration::from_secs(30 * 60);
+/// How long the model stays loaded after a job, in case another follows.
+const IDLE: Duration = Duration::from_secs(5 * 60);
+const NO_WORDS: &str = "[Instrumental]\n";
+
 pub struct Yue2 {
-    base: String,
-    http: reqwest::Client,
+    pub python: PathBuf,
+    pub script: PathBuf,
+    pub models: PathBuf,
+    /// Holding this is having the GPU: there is one job at a time.
+    worker: Arc<Mutex<Option<Worker>>>,
+}
+
+struct Worker {
+    /// Never read, but the process ends when this is dropped.
+    _process: Child,
+    requests: ChildStdin,
+    answers: BufReader<ChildStdout>,
+    last_used: Instant,
 }
 
 #[derive(Debug, Serialize)]
@@ -28,85 +59,112 @@ pub struct Health {
     pub detail: String,
 }
 
-pub struct Recording {
-    pub flac: Vec<u8>,
-    pub truncated: bool,
-}
-
 #[derive(Deserialize)]
-struct Music {
-    base64: String,
-    #[serde(default)]
-    truncated: Value,
+#[serde(rename_all = "lowercase")]
+enum Answer {
+    Ok(Value),
+    Error(String),
 }
 
-const NO_WORDS: &str = "[Instrumental]\n";
+impl Worker {
+    async fn ask(&mut self, job: &Value) -> std::io::Result<Answer> {
+        self.requests.write_all(format!("{job}\n").as_bytes()).await?;
+        let mut line = String::new();
+        self.answers.read_line(&mut line).await?;
+        Ok(serde_json::from_str(&line)?)
+    }
+}
 
 impl Yue2 {
-    pub fn new(base: String) -> Self {
-        // A long render says nothing until it is finished, so the limit has to be generous.
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(900)).build().expect("a plain HTTP client");
-        Self { base: base.trim_end_matches('/').into(), http }
+    pub fn new(python: PathBuf, script: PathBuf, models: PathBuf) -> Self {
+        Self { python, script, models, worker: Arc::default() }
     }
 
+    /// Looks without starting anything, so asking costs nothing.
     pub async fn health(&self) -> Health {
-        let ask = self.http.get(format!("{}/v1/music/health", self.base)).timeout(Duration::from_secs(25)).send();
-        let answer = match ask.await {
-            Ok(response) => response.json::<Value>().await.ok(),
-            Err(_) => None,
-        };
-        let Some(answer) = answer else {
-            return Health { ready: false, detail: format!("No music gateway answers at {}.", self.base) };
-        };
-        let yes = |path: &str| answer.pointer(path).and_then(Value::as_bool).unwrap_or(false);
-        if !yes("/gpu/cudaAvailable") {
-            return Health { ready: false, detail: "The gateway is running, but it can't use a GPU.".into() };
+        let missing = |detail: &str| Health { ready: false, detail: detail.into() };
+        if !self.python.is_file() {
+            return missing("YuE2 isn't installed. The README explains how.");
         }
-        if !yes("/models/modelReady") || !yes("/models/vaeReady") {
-            return Health { ready: false, detail: "The gateway is running, but YuE2 isn't downloaded yet.".into() };
+        if !["YuE2-3B", "YuE2-Vae"].iter().all(|m| self.models.join(m).join("model.safetensors").is_file()) {
+            return missing("YuE2's model files aren't downloaded yet. The README explains how.");
         }
-        let gpu = answer.pointer("/gpu/name").and_then(Value::as_str).unwrap_or("a GPU");
-        Health { ready: true, detail: format!("YuE2 is ready on {gpu}.") }
+        let gpu = Command::new("nvidia-smi").args(["--query-gpu=name", "--format=csv,noheader"]).output().await;
+        match gpu {
+            Ok(found) if found.status.success() => {
+                let names = String::from_utf8_lossy(&found.stdout);
+                Health { ready: true, detail: format!("YuE2 is ready on {}.", names.lines().next().unwrap_or("a GPU").trim()) }
+            }
+            _ => missing("YuE2 needs an NVIDIA GPU, and there is none here."),
+        }
     }
 
-    async fn post(&self, route: &str, body: Value) -> Result<Value> {
-        let response = self
-            .http
-            .post(format!("{}/v1/music/{route}", self.base))
-            .json(&body)
-            .send()
+    fn start(&self) -> Result<Worker> {
+        let mut process = Command::new(&self.python)
+            .arg(&self.script)
+            .env("ORPHEUS_YUE2_MODELS", &self.models)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .map_err(|e| AppError::upstream(format!("YuE2 could not start: {e}")))?;
+        let requests = process.stdin.take().expect("stdin is piped");
+        let answers = BufReader::new(process.stdout.take().expect("stdout is piped"));
+        Ok(Worker { _process: process, requests, answers, last_used: Instant::now() })
+    }
+
+    async fn ask<T: DeserializeOwned>(&self, job: Value) -> Result<T> {
+        let mut slot = self.worker.lock().await;
+        // The worker only goes back after a success. If the job fails, takes too long, or whoever asked has left, it is
+        // dropped, which ends the process and frees the GPU. The next job starts a new one.
+        let mut worker = match slot.take() {
+            Some(worker) => worker,
+            None => self.start()?,
+        };
+        let answer = timeout(LONGEST_JOB, worker.ask(&job))
             .await
-            .map_err(|e| AppError::upstream(if e.is_timeout() { "YuE2 took too long, so we stopped waiting." } else { "The music gateway isn't answering." }))?;
-        let status = response.status();
-        let answer: Value = response.json().await.map_err(|_| AppError::upstream("The music gateway sent something unreadable."))?;
-        if status.is_success() {
-            return Ok(answer);
-        }
-        let reason = answer.pointer("/error/message").and_then(Value::as_str).unwrap_or("no reason given");
-        Err(AppError::upstream(format!("YuE2 could not do it: {reason}")))
+            .map_err(|_| AppError::upstream("YuE2 took too long, so we stopped it."))?
+            .map_err(|_| AppError::upstream("YuE2 stopped unexpectedly. The window Orpheus runs in may say why."))?;
+        let value = match answer {
+            Answer::Ok(value) => value,
+            Answer::Error(reason) => return Err(AppError::upstream(format!("YuE2 could not do it: {reason}"))),
+        };
+        let done = Instant::now();
+        worker.last_used = done;
+        *slot = Some(worker);
+        drop(slot);
+
+        let worker = Arc::clone(&self.worker);
+        tokio::spawn(async move {
+            sleep(IDLE).await;
+            worker.lock().await.take_if(|w| w.last_used == done);
+        });
+
+        serde_json::from_value(value).map_err(|_| AppError::upstream("YuE2 sent something unreadable."))
     }
 
     /// A prompt becomes a draft score, without any sound.
     pub async fn plan(&self, prompt: &str, seed: u64) -> Result<Tune> {
+        #[derive(Deserialize)]
+        struct Draft {
+            abc: String,
+        }
         let style = format!("Instrumental, {prompt}");
-        let answer = self.post("plan", json!({ "style": style, "lyrics": NO_WORDS, "cot": "full", "seed": seed })).await?;
-        let text = answer.pointer("/plan/abc").and_then(Value::as_str).ok_or_else(|| AppError::upstream("YuE2 sent no score back."))?;
-        let mut tune = abc::read(text).map_err(|e| AppError::upstream(format!("YuE2 wrote a score we can't use: {e}")))?;
+        let draft: Draft = self.ask(json!({ "do": "draft", "style": style, "lyrics": NO_WORDS, "seed": seed })).await?;
+        let mut tune = abc::read(&draft.abc).map_err(|e| AppError::upstream(format!("YuE2 wrote a score we can't use: {e}")))?;
         tune.origin = Origin::Yue2 { prompt: prompt.into(), seed };
         Ok(tune)
     }
 
-    pub async fn record(&self, score: &str, style: &str, seed: u64) -> Result<Recording> {
-        let body = json!({ "style": style, "lyrics": NO_WORDS, "abc": score, "cot": "full", "seed": seed, "outputFormat": "flac" });
-        let mut answer = self.post("edit", body).await?;
-        let music: Music = serde_json::from_value(answer["music"].take()).map_err(|_| AppError::upstream("YuE2 sent no recording back."))?;
-        let flac = BASE64_STANDARD.decode(music.base64).map_err(|_| AppError::upstream("YuE2's recording arrived damaged."))?;
-        let truncated = match &music.truncated {
-            Value::Bool(cut) => *cut,
-            Value::Object(parts) => parts.values().any(|v| v.as_bool() == Some(true)),
-            _ => false,
-        };
-        Ok(Recording { flac, truncated })
+    /// A FLAC recording of a score that lasts `seconds`. YuE2 has to be told, or it often improvises on after the end.
+    pub async fn record(&self, score: &str, style: &str, seed: u64, seconds: f64) -> Result<Vec<u8>> {
+        #[derive(Deserialize)]
+        struct Song {
+            flac: String,
+        }
+        let job = json!({ "do": "record", "style": style, "lyrics": NO_WORDS, "abc": score, "seed": seed, "seconds": seconds });
+        let song: Song = self.ask(job).await?;
+        BASE64_STANDARD.decode(song.flac).map_err(|_| AppError::upstream("YuE2's recording arrived damaged."))
     }
 }
 
