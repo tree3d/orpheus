@@ -1,5 +1,9 @@
 # Orpheus
 
+[![Version](https://img.shields.io/github/v/release/tree3d/orpheus?label=version&color=e9b03c)](https://github.com/tree3d/orpheus/releases/latest)
+[![Tests](https://github.com/tree3d/orpheus/actions/workflows/check.yml/badge.svg)](https://github.com/tree3d/orpheus/actions/workflows/check.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-1e3a8a)](LICENSE)
+
 **Make instrumental tunes and learn to play them**, on octave mandolin, classical guitar, mandolin or ukulele.
 It runs on your own computer, and it's free.
 

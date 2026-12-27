@@ -162,7 +162,7 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 - [x] Windows download that runs from any folder (`tools/release`), tried with an empty user folder
 - [x] Tests on every push, on Windows and Linux, and a draft release for every version tag (`.github/workflows`)
 - [ ] An icon for the program, and a signature so that Windows doesn't warn about it
-- [ ] macOS and Linux downloads. Nobody has tried Orpheus there
+- [ ] macOS and Linux downloads. The tests pass on Linux, but nobody has played on either
 
 ## What could come next
 
