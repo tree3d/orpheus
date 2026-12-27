@@ -91,7 +91,7 @@ mod tests {
         for instrument in instrument::all() {
             for seed in 0..20 {
                 let key = Key { tonic: "A".into(), mode: Mode::Minor };
-                let (tune, _) = fit(&sketch(&Brief { dance: Dance::Air, key, busy: 0.2, seed }), instrument);
+                let (tune, _) = fit(&sketch(&Brief { style: Default::default(), contrast: 0.5, instrument: None, dance: Dance::Air, key, busy: 0.2, seed }), instrument);
                 let solo = solo(&tune, instrument);
                 solo.validate().unwrap();
                 let played = tune.unfold();

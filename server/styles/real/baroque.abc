@@ -1,0 +1,119 @@
+% Real baroque pieces, for the tests: a sketch must not quote them. Bach and Barbella follow the public domain scores of
+% the Mutopia Project, reduced to one line. Petzold is written out from memory. Pieces in sixteenths are in eighths.
+
+X:1
+T:Minuet 1, Cello Suite 1 (Bach)
+R:minuet
+M:3/4
+L:1/8
+Q:1/4=112
+K:G
+|:"G"G,D B2 AB/c/|"G"BA GF GD|"C"EG cA "D"Fd|"G"B4 D2|"D7"A,F c2 Bc/d/|"Em"cB AG FE|"A7"FG/A/ GF EF|"D"D6:|
+|:"D"DF A2 GA/B/|"D"AG FE DF|"E7"B,D ^GA Bd|"Am"A,d cB c2|"B7"^DF Ac BA|"Em"BE G,A cB|"Em"AG FE "B7"B,^D|"Em"E,4 DC|"G7"B,D G2 DE/=F/|"C"=FD EC C,B,|"A7"^CE A2 EF/G/|"D"GE FD D,A,|"D7"DF Ac Bd|"C"EG Bd ce|"G"dF GB, "D7"D,F|"G"G6:|
+
+X:2
+T:Minuet 2, Cello Suite 1 (Bach)
+R:minuet
+M:3/4
+L:1/8
+Q:1/4=108
+K:Gm
+|:"Gm"BA BD EG,|"Dm"F,2 A2 D2|"Gm"G^F GB, "Cm"CE,|"D"D,A, DG ^FA|"Gm"BA BD EG,|"Dm"F,2 A2 D2|"Gm"G^F GB, "Cm"CE,|"D"D,G ^F4:|
+|:"D7"D^F Ac ed|"Gm"cB AB G2|"C7"C=E GB dc|"F"BA GA FE|"Bb"DF BA BD|"Eb"EG BA Bd|"F7"ce dB FA|"Bb"BF DF B,2|"G7"=B,D F_A GF|"Cm"EG cd e2|"F7"A,C EG FE|"Bb"DF Bc d2|"D7"^F,A, CE DC|"Gm"B,D GA BG|"Cm"CB AG "D7"D^F|"Gm"G,6:|
+
+X:3
+T:Minuet in G (Petzold)
+R:minuet
+M:3/4
+L:1/8
+Q:1/4=120
+K:G
+|:"G"d2 GA Bc|"G"d2 G2 G2|"C"e2 cd ef|"G"g2 G2 G2|"C"c2 dc BA|"G"B2 cB AG|"D"F2 GA BG|"D"A6|"G"d2 GA Bc|"G"d2 G2 G2|"C"e2 cd ef|"G"g2 G2 G2|"C"c2 dc BA|"G"B2 cB AG|"D7"A2 BA GF|"G"G6:|
+|:"G"b2 ga bg|"D"a2 de fd|"Em"g2 ef gd|"A7"^c2 Bc A2|"A7"AB ^cd ef|"Em"g2 f2 e2|"D"f2 "A7"A2 ^c2|"D"d6|"G"d2 GF G2|"C"e2 GF G2|"G"d2 c2 B2|"Am"AG FG A2|"D7"DE FG AB|"Am"c2 B2 A2|"G"Bd G2 "D7"F2|"G"G6:|
+
+X:4
+T:Gigue, Cello Suite 1 (Bach)
+R:gigue
+M:6/8
+L:1/8
+Q:3/8=84
+K:G
+|:"G"GDE ECD|"G"DGD B,GD|"G"G/A/BA "D"A/B/cB|"G"B3 "D"A3|"G"BFG "Em"GEG|"D"AEF FDF|"Em"GBG EB,D|"A7"^CEA A,2E|"Dm"=FEG G=FA|"Gm"AG_B BAG|"Dm"=FED "A"A,D^C|"D"DA,F, D,3:|
+|:"Gm"_BAc c_Bd|"Cm"dc_e edc|"Gm"_BAG "D"DGF|"G"GB,/C/D G,B,D|"C"GE/F/G B,CE|"D"AF/G/A CDF|"G"BG/A/B "C"DEc|"D7"EFd FGe|"D7"DE/F/G/A/ BGF|"G"GDB, G,3:|
+
+X:5
+T:Gigue, Cello Suite 1 (Bach)
+R:gigue
+M:6/8
+L:1/8
+Q:3/8=84
+K:G
+AFG GEF|F/G/AF dcB|BGA AFG|G/A/BG Edc|Adc DcB|Gcb cBA|GFE B,E^D|EB,G, E,3||
+AFG ^c/d/eF|GE=F B/c/d=E|=FDE A/B/cA|F/G/AF D2A||
+
+X:6
+T:Allemande, Cello Suite 1 (Bach)
+R:allemande
+M:4/4
+L:1/8
+Q:1/2=66
+K:G
+|:"G"B4 BAGF|"G"GDEF GABc|"G"dBGF "C"GEDC|"G"B,CDE "D"FGAB|"Am"cAGF GEFG|"D7"A,DFG ABcA|"G"BGGD DB,B,G,|"G"G,8:|
+|:"D7"G,DFA cAFD|"G"B3D EGA^c|"D"dAFE "G"D=FGB|"C"cGED CEAc|"D7"FAce d3C|"G"B,GA,G, "D7"DAGF|"G"GG,B,D GBdf|"G"gdBG G,4:|
+
+X:7
+T:Allemande, Cello Suite 1 (Bach)
+R:allemande
+M:4/4
+L:1/8
+Q:1/2=66
+K:G
+ABcA GFGA|^D3c BAGF|GEEB, B,G,G,E,|E,3B, EGFA|GFEF G^cGF|G^cEF GEA,G|F2DE FDGE|FDFG ABcA|
+BDG,D BGAF|GEGA B^cdB|^cEG,E cABd|^cAdB cAeG|F3d AGFE|DAGE FDAC|B,3G DCB,A,|G,DCA, B,G,DF,|
+E,G,A,B, ^CDEF|GA^cd eAg2|Dgfe fdAd|DFAc B3A|B3A GFEd|^ceAG FDA,^C|D,3A, DFA^c|dAFD D,4||
+A4 AFGA|DEFG AFDC|B,DGF GABc|dBAG =FE=Fd|E2C2 cA,B,C|DcBc dBcA|^G2E2 BDCB,|CE^F^G AcBA|
+d2B,C DE=FA,|^G,3E BdcB|c3B AG=FE|=FD_BA _Bcd=A|^GA=BE =FDCB,|CEAB B3A|A3B cBcG|FGAE DCB,A,|
+G,DFc BAGA|Bcde de=fd|e2G2 CdcB|ABce d3c|d2A2 B,cBA|GFEG BdcB|c2G2 A,EFG|FABc DCB,A,||
+
+X:8
+T:Sonata for mandolins, Allegro (Barbella)
+R:allemande
+M:4/4
+L:1/8
+Q:1/2=88
+K:G
+"G"G2B2 "D"A2c2|"G"B2d2 "C"c2e2|"G"d2ef g2B2|"G"B2 "D"A4 d2|"C"E2c2 "G"D2B2|"Am"C2A2 "G"B,2G2|"C"E2e2 "D7"dcBA|"G"G2D2 G,4||
+"D"a2gf e2d2|"A"^c2 A4 A2|"A7"^G2A2 E2=G2|"D"F2d2 d2A2|"A7"^G2A2 E2=G2|"D"F2d2 d2B2|"Em"G2B2 "A7"AGFE|"D"D8||
+"G"G2B2 "D"A2c2|"G"B2d2 "C"c2e2|"G"d2ef g2B2|"G"B2 "D"A4 d2|"C"E2c2 "G"D2B2|"Am"C2A2 "G"B,2G2|"C"E2e2 "D7"dcBA|"G"G2D2 G,4||
+
+X:9
+T:Sonata for mandolins, Allegro (Barbella)
+R:allemande
+M:4/4
+L:1/8
+Q:1/2=88
+K:G
+B2cA B2G2|G2F2 D2B,2|C2A,2 B,2G,2|A,2F2 G,2B,2|C2c2 BAGF|G2B,2 G,4||
+B2d2 d2B2|A2d2 d2a2|b2g2 fed^c|dAFA FAFA|GBGB GBGB|FAFA FAFA|G2B2 AGFE|D2af geAg|f2af ged^c|d2D2 D4||
+
+X:10
+T:Prelude, Cello Suite 1 (Bach)
+R:prelude
+M:4/4
+L:1/8
+Q:1/2=66
+K:G
+"G"G,DBA BDBD|"G"G,DBA BDBD|"C"G,EcB cEcE|"C"G,EcB cEcE|"D7"G,FcB cFcF|"D7"G,FcB cFcF|"G"G,GBA BGBG|"G"G,GBA BGBF||
+"Em"G,EBA BGFG|"Em"EGFG B,D^CB,|"A7"^CGAG AGAG|"A7"^CGAG AGAG|"D"FAd^c dAGA|"D"FAGA DFED|"D7"cAFE DA,B,C|"G"G,8||
+
+X:11
+T:Prelude, Cello Suite 1 (Bach)
+R:prelude
+M:4/4
+L:1/8
+Q:1/2=66
+K:G
+E,B,GF GB,GB,|E,^CDE DCB,A,|GFEd ^cBAG|FEDd AdFA|DEFA GFED|^GD=FE =FDGD|BD=FE =FD^GD|CEAB cAED|CEAB cAFE|
+^DFDF AFAF|GFEG FGAF|GFED CB,A,G,|F,CDC DCDC|G,B,=FE =FB,=FB,|G,CED ECEC|G,DBA BGFE|DCB,A, G,F,E,D,|
+^C,A,EF GEFG|C,A,DE FDEF|AFDE FGAB|cAFG ABcd|cAFE DA,B,C|D,A,DF ABcA|BGDC B,G,A,B,|D,G,B,D GABG|A,^CEG A^cdc|
+dAFE FADF|DcBA GFED|CBAG FEDC|B,AGF EDCB,|gBDB gBgB|gADA gAgA|fcDc fcfc|G8||

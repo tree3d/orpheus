@@ -4,6 +4,7 @@
 use serde::Deserialize;
 
 use crate::{
+    style::{self, Style},
     theory::{Key, Mode},
     time::{Q, q, whole},
     tune::{BEASTS, ChordAt, Note, Origin, Section, Tune},
@@ -30,11 +31,11 @@ impl Rng {
         (self.next() >> 11) as f64 / (1u64 << 53) as f64
     }
 
-    fn below(&mut self, n: usize) -> usize {
+    pub fn below(&mut self, n: usize) -> usize {
         (self.next() % n as u64) as usize
     }
 
-    fn pick<'a, T>(&mut self, from: &'a [T]) -> &'a T {
+    pub fn pick<'a, T>(&mut self, from: &'a [T]) -> &'a T {
         &from[self.below(from.len())]
     }
 }
@@ -47,21 +48,40 @@ pub enum Dance {
     Waltz,
     Air,
     Lullaby,
+    // Only the styles have these.
+    SlipJig,
+    Hornpipe,
+    Sarabande,
+    Gavotte,
+    Bourree,
+    Prelude,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Brief {
+    #[serde(default)]
+    pub style: Style,
     pub dance: Dance,
     pub key: Key,
     /// 0 is sparse and calm, 1 is busy.
     pub busy: f64,
     pub seed: u64,
+    /// 0 keeps to one light, 1 goes from light to dark and back. Only the styles paint with it.
+    #[serde(default = "half")]
+    pub contrast: f64,
+    /// The instrument it should lie well on, if a style can choose.
+    #[serde(default)]
+    pub instrument: Option<String>,
+}
+
+fn half() -> f64 {
+    0.5
 }
 
 /// The rhythm of one beat group: note lengths, and how busy it feels from 0 to 1.
 type Cell = (&'static [Q], f64);
 
-struct Style {
+struct Pattern {
     metre: (u32, u32),
     tempo: f64,
     /// How long one cell lasts.
@@ -102,13 +122,30 @@ const AIR: &[Cell] = &[
 ];
 
 impl Dance {
-    fn style(self) -> Style {
+    /// Its name in the rules of a style.
+    pub fn id(self) -> &'static str {
         match self {
-            Dance::Jig => Style { metre: (6, 8), tempo: 150.0, cell: DOTTED_QUARTER, cells: JIG, name: "Jig" },
-            Dance::Reel => Style { metre: (4, 4), tempo: 152.0, cell: HALF, cells: REEL, name: "Reel" },
-            Dance::Waltz => Style { metre: (3, 4), tempo: 116.0, cell: DOTTED_HALF, cells: WALTZ, name: "Waltz" },
-            Dance::Air => Style { metre: (4, 4), tempo: 68.0, cell: HALF, cells: AIR, name: "Air" },
-            Dance::Lullaby => Style { metre: (6, 8), tempo: 72.0, cell: DOTTED_QUARTER, cells: JIG, name: "Lullaby" },
+            Dance::Jig => "jig",
+            Dance::Reel => "reel",
+            Dance::Waltz => "waltz",
+            Dance::Air => "air",
+            Dance::Lullaby => "lullaby",
+            Dance::SlipJig => "slipjig",
+            Dance::Hornpipe => "hornpipe",
+            Dance::Sarabande => "sarabande",
+            Dance::Gavotte => "gavotte",
+            Dance::Bourree => "bourree",
+            Dance::Prelude => "prelude",
+        }
+    }
+
+    fn style(self) -> Pattern {
+        match self {
+            Dance::Jig => Pattern { metre: (6, 8), tempo: 150.0, cell: DOTTED_QUARTER, cells: JIG, name: "Jig" },
+            Dance::Reel => Pattern { metre: (4, 4), tempo: 152.0, cell: HALF, cells: REEL, name: "Reel" },
+            Dance::Waltz => Pattern { metre: (3, 4), tempo: 116.0, cell: DOTTED_HALF, cells: WALTZ, name: "Waltz" },
+            Dance::Lullaby => Pattern { metre: (6, 8), tempo: 72.0, cell: DOTTED_QUARTER, cells: JIG, name: "Lullaby" },
+            _ => Pattern { metre: (4, 4), tempo: 68.0, cell: HALF, cells: AIR, name: "Air" },
         }
     }
 }
@@ -154,7 +191,7 @@ struct Idea {
 
 struct Composer {
     rng: Rng,
-    style: Style,
+    style: Pattern,
     busy: f64,
 }
 
@@ -266,7 +303,19 @@ fn nearest_chord_step(aim: f64) -> i32 {
 const PLACES: &[&str] =
     &["at the Well", "in the Barley", "on the Stairs", "at Low Water", "under the Hill", "by Lamplight", "in the Orchard", "on the Ice", "at the Gate", "in the Rushes", "after Rain", "on the Mountain"];
 
+/// Picks an animal, and names the tune after it.
+pub fn name_a_tune(rng: &mut Rng, dance: &str) -> (String, String) {
+    let beast = *rng.pick(&BEASTS);
+    let place = *rng.pick(PLACES);
+    let name = format!("{}{}", beast[..1].to_uppercase(), &beast[1..]);
+    let title = if rng.below(2) == 0 { format!("The {name} {place}") } else { format!("The {name}'s {dance}") };
+    (beast.into(), title)
+}
+
 pub fn sketch(brief: &Brief) -> Tune {
+    if let Some(tune) = style::compose(brief) {
+        return tune;
+    }
     let style = brief.dance.style();
     let mut composer = Composer { rng: Rng::new(brief.seed), busy: brief.busy.clamp(0.0, 1.0), style };
     if brief.dance == Dance::Lullaby {
@@ -345,7 +394,7 @@ mod tests {
         let modes = [Mode::Major, Mode::Minor, Mode::Dorian, Mode::Mixolydian];
         dances.into_iter().flat_map(move |dance| {
             modes.into_iter().flat_map(move |mode| {
-                (0..40).map(move |seed| Brief { dance, key: Key { tonic: "D".into(), mode }, busy: seed as f64 / 40.0, seed })
+                (0..40).map(move |seed| Brief { style: Style::Plain, contrast: 0.5, instrument: None, dance, key: Key { tonic: "D".into(), mode }, busy: seed as f64 / 40.0, seed })
             })
         })
     }

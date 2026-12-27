@@ -1,0 +1,96 @@
+{
+  "strict": true,
+  "gestures": [
+    ["0", 1],
+    ["0 1", 2], ["0 -1", 3], ["0 c1", 2.5], ["0 c-1", 2.5],
+    ["0 c1 c2", 3], ["0 c-1 c-2", 3], ["0 1 2", 2.5], ["0 -1 -2", 3], ["0 -1 0", 2.5], ["0 1 0", 1], ["0 c-1 0", 1], ["0 p c1", 1.5], ["0 c2 c1", 2], ["0 c1 1", 1],
+    ["0 1 2 3", 3], ["0 -1 -2 -3", 3], ["0 -1 0 c1", 3], ["0 1 0 -1", 2], ["0 c1 c2 c3", 2], ["0 c-1 c-2 c-3", 1.5], ["0 2 1 3", 2], ["0 -2 -1 -3", 2], ["0 p 1 p", 1.5], ["0 p c1 p", 1.5], ["0 c2 c1 c2", 2], ["0 c1 1 0", 1.5], ["0 -1 -2 c1", 2], ["0 c1 0 -1", 1.5]
+  ],
+  "dances": {
+    "jig": {
+      "name": "Gigue", "metre": [6, 8], "tempo": 126, "divide": [["3/2 3/2", 1]], "voices": [["u", 3], ["ul", 2], ["lu", 2], ["uulu", 1]], "form": "binary", "turned": true,
+      "cells": [["1/2 1/2 1/2", 9, 0.7], ["1/4 1/4 1/2 1/2", 2.5, 0.95], ["1 1/2", 2, 0.4]]
+    },
+    "reel": {
+      "name": "Allemande", "metre": [4, 4], "tempo": 128, "divide": [["2 2", 1]], "voices": [["u", 3], ["ul", 2], ["lu", 2], ["uulu", 1]], "form": "binary",
+      "cells": [["1/2 1/2 1/2 1/2", 12, 0.8], ["1 1/2 1/2", 1.5, 0.5]]
+    },
+    "waltz": {
+      "name": "Minuet", "metre": [3, 4], "tempo": 116, "divide": [["1 1 1", 6], ["2 1", 1]], "voices": [["u", 3], ["luu", 2], ["uul", 1.5], ["ulu", 1]], "form": "binary",
+      "cells": [["1/2 1/2", 7, 0.65], ["1", 5, 0.3], ["1/2 1/4 1/4", 0.7, 0.95], ["3/2 1/2", 2, 0.4], ["1/2 1/2 1/2 1/2", 2, 0.7]]
+    },
+    "sarabande": {
+      "name": "Sarabande", "metre": [3, 4], "tempo": 60, "divide": [["1 2", 5], ["1 1 1", 1]], "voices": [["u", 3], ["lu", 2], ["luu", 1]], "form": "binary",
+      "cells": [["1", 5, 0.25], ["1/2 1/2", 4, 0.55], ["3/4 1/4", 2, 0.6], ["2", 1.5, 0.1], ["3/2 1/2", 5, 0.4], ["3/2 1/4 1/4", 3, 0.7], ["1/4 1/4 1/4 1/4", 1, 0.95]]
+    },
+    "bourree": {
+      "name": "Bourrée", "metre": [4, 4], "tempo": 168, "divide": [["2 2", 1]], "voices": [["u", 3], ["ul", 1], ["lu", 1]], "form": "binary",
+      "cells": [["1 1/2 1/2", 9, 0.5], ["1 1", 4, 0.25], ["1/2 1/2 1/2 1/2", 3, 0.85]]
+    },
+    "gavotte": {
+      "name": "Gavotte", "metre": [4, 4], "tempo": 138, "divide": [["2 2", 1]], "voices": [["u", 3], ["ul", 1], ["lu", 1]], "form": "binary",
+      "cells": [["1 1", 8, 0.3], ["1 1/2 1/2", 4, 0.55], ["1/2 1/2 1", 4, 0.55], ["1/2 1/2 1/2 1/2", 1, 0.85]]
+    },
+    "prelude": {
+      "name": "Prelude", "metre": [4, 4], "tempo": 132, "divide": [["2 2", 1]], "voices": [["lu", 1]], "form": "prelude",
+      "gestures": [["0 c2 c4 c3", 3], ["0 c1 c3 c2", 3], ["0 c2 c3 c2", 2], ["0 c1 c2 c1", 2], ["0 -1 0 c-1", 3], ["0 c-1 0 c-1", 2], ["0 c-1 c-2 c-1", 2], ["0 c-2 c-1 c-2", 2], ["0 c1 0 c-1", 1]],
+      "cells": [["1/2 1/2 1/2 1/2", 1, 0.7]]
+    }
+  },
+  "forms": {
+    "binary": [[
+      { "times": 2, "height": 3, "lift": 1, "shade": [0.15, 0.6], "phrases": [
+        "open I abab, spin G dd, cadence G ec",
+        "open I ab, answer I ab, spin G dd, cadence G ec",
+        "open I abad, answer G dd, cadence G ec",
+        "open I ab, open I ab, answer G db, cadence G ec",
+        "open I abab, answer I dd, half I eh"
+      ] },
+      { "times": 2, "height": 3, "lift": 3, "shade": [0.4, 1.0], "phrases": [
+        "open G AB, spin I dedf, bridge I gg, open I abab, answer I dd, rhyme I ec",
+        "spin I abab, spin I dd, bridge I gd, open I abab, answer I de, rhyme I ec",
+        "open G ABAB, spin I dbdb, cadence R ec, spin I gg, answer I dd, rhyme I ec",
+        "open G AB, spin I dd, answer I gb, rhyme I ec",
+        "bridge I AA, spin I dd, open I ab, rhyme I ec"
+      ] }
+    ]],
+    "prelude": [[
+      { "times": 1, "height": 3, "lift": 1, "shade": [0.1, 0.45], "phrases": [
+        "open I aaaa, answer I aaaa",
+        "open I aaaa, spin I aaaa",
+        "open I aaaa, open I aaaa"
+      ] },
+      { "times": 1, "height": 3, "lift": 3, "shade": [0.4, 1.0], "phrases": [
+        "open R bbbb, spin I abab, bridge I bbbb, tail I aabc",
+        "spin I abab, spin I bbbb, bridge I bbbb, tail I aabc",
+        "spin I bbbb, answer I aaaa, bridge I bbbb, tail I aabc"
+      ] }
+    ]]
+  },
+  "schemas": [
+    { "name": "romanesca", "role": "open", "chords": "I V vi iii", "melody": [3, 2, 1, 7], "bass": [1, 5, 6, 3] },
+    { "name": "galant romanesca", "role": "open", "chords": "I V vi I", "melody": [1, 5, 1, 1], "bass": [1, 7, 6, 3] },
+    { "name": "do re mi", "role": "open", "chords": "I V V I", "melody": [1, 2, 2, 3], "bass": [1, 7, 5, 1] },
+    { "name": "sol fa mi", "role": "open", "chords": "I ii V7 I", "melody": [5, 4, 4, 3], "bass": [1, 2, 7, 1] },
+    { "name": "meyer", "role": "open", "chords": "I V V7 I", "melody": [1, 7, 4, 3], "bass": [1, 2, 7, 1] },
+    { "name": "aprile", "role": "open", "chords": "I V V I", "melody": [1, 7, 2, 1], "bass": [1, 2, 7, 1] },
+    { "name": "jupiter", "role": "open", "chords": "I V V7 I", "melody": [1, 2, 4, 3], "bass": [1, 7, 5, 1] },
+    { "name": "pastorella", "role": "open", "chords": "I V V7 I", "melody": [3, 2, 4, 3], "bass": [1, 5, 5, 1] },
+    { "name": "falling bass", "role": "open", "mode": "minor", "chords": "I VII VI V", "melody": [3, 2, 1, 7], "bass": [1, 7, 6, 5] },
+    { "name": "prinner", "role": "answer", "chords": "IV I V7 I", "melody": [6, 5, 4, 3], "bass": [4, 3, 2, 1] },
+    { "name": "prinner with a leap", "role": "answer", "chords": "IV I V7 I", "melody": [6, 5, 4, 3], "bass": [4, 3, 5, 1] },
+    { "name": "fonte", "role": "spin", "mode": "major", "by": -1, "chords": "V/ii ii V7 I", "melody": [5, 4, 4, 3], "bass": [1, 2, 7, 1] },
+    { "name": "fonte", "role": "spin", "mode": "minor", "by": -1, "chords": "V/iv iv V/III III", "melody": [7, 6, 6, 5], "bass": [3, 4, 2, 3] },
+    { "name": "monte", "role": "spin", "by": 1, "chords": "V/IV IV V/V V", "melody": [7, 6, 1, 7], "bass": [3, 4, 4, 5] },
+    { "name": "falling fifths", "role": "spin", "by": -1, "chords": "vi ii V I", "melody": [3, 4, 2, 3], "bass": [6, 2, 5, 1] },
+    { "name": "falling fifths from home", "role": "spin", "mode": "minor", "by": -1, "chords": "I iv VII III", "melody": [5, 6, 4, 5], "bass": [1, 4, 7, 3] },
+    { "name": "falling thirds", "role": "spin", "by": -2, "chords": "I V vi iii", "melody": [3, 2, 1, 7], "bass": [1, 5, 6, 3] },
+    { "name": "ponte", "role": "bridge", "chords": "V V7 V V7", "melody": [5, 7, 2, 4], "bass": [5, 5, 5, 5] },
+    { "name": "fenaroli", "role": "bridge", "chords": "V7 I V7 I", "melody": [4, 3, 7, 1], "bass": [7, 1, 2, 3] },
+    { "name": "converging", "role": "half", "chords": "I ii V/V V", "melody": [3, 2, 1, 7], "bass": [3, 4, 4, 5] },
+    { "name": "simple cadence", "role": "cadence", "chords": "ii V I", "melody": [2, 2, 1], "bass": [4, 5, 1] },
+    { "name": "simple cadence from above", "role": "cadence", "chords": "IV V7 I", "melody": [1, 7, 1], "bass": [4, 5, 1] },
+    { "name": "long cadence", "role": "cadence", "chords": "I V7 I", "melody": [3, 2, 1], "bass": [5, 5, 1] },
+    { "name": "quiescenza", "role": "tail", "chords": "V/IV IV V7 I", "melody": [7, 6, 7, 1], "bass": [1, 1, 1, 1] }
+  ]
+}

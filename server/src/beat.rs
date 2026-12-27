@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn finds_the_beat_of_a_band_that_drifts() {
         for (dance, pace) in [(Dance::Air, 1.02), (Dance::Jig, 0.985), (Dance::Reel, 1.0)] {
-            let tune = sketch(&Brief { dance, key: Key { tonic: "D".into(), mode: Mode::Major }, busy: 0.5, seed: 3 });
+            let tune = sketch(&Brief { style: Default::default(), contrast: 0.5, instrument: None, dance, key: Key { tonic: "D".into(), mode: Mode::Major }, busy: 0.5, seed: 3 });
             let guitar = instrument::find("classical-guitar").unwrap();
             let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch).collect();
             let places = finger(&pitches, guitar, Hand::Free);

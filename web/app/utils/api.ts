@@ -46,7 +46,7 @@ export const api = {
     json<Progress>('POST', `/tunes/${id}/progress/${instrument}`, pass),
 
   readAbc: (abc: string) => json<Tune>('POST', '/read-abc', { abc }),
-  sketch: (brief: { dance: string; key: Key; busy: number; seed: number; count: number }) => json<Tune[]>('POST', '/sketch', brief),
+  sketch: (brief: { style: string; dance: string; key: Key; busy: number; contrast: number; seed: number; count: number; instrument: string }) => json<Tune[]>('POST', '/sketch', brief),
   plan: (prompt: string, seed: number) => json<Tune>('POST', '/plan', { prompt, seed }),
   arrange: (tune: Tune, change: Change) => json<Tune>('POST', '/arrange', { tune, change }),
 

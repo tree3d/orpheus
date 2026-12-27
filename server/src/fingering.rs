@@ -99,6 +99,16 @@ pub fn finger(pitches: &[i32], instrument: &Instrument, hand: Hand) -> Option<Ve
     Some(route)
 }
 
+/// How badly a fingered tune lies under the hand, per note. Real tunes mostly give less than 0.1 in first position.
+/// It counts frets beyond the fifth, moves of the hand, and staying on one string for long, which is what a tune does
+/// when it is placed too high.
+pub fn awkwardness(places: &[Fingered]) -> f64 {
+    let high: f64 = places.iter().map(|p| 0.15 * f64::from((p.fret - 5).max(0))).sum();
+    let moves = places.windows(2).filter(|w| w[0].position != w[1].position).count() as f64;
+    let stuck: f64 = places.chunk_by(|a, b| a.string == b.string).map(|run| 0.25 * run.len().saturating_sub(8) as f64).sum();
+    (high + moves + stuck) / places.len().max(1) as f64
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

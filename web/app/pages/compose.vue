@@ -5,13 +5,31 @@ import { clock } from '~/utils/time'
 import { felt, keyName, noteName, originName } from '~/utils/words'
 
 // 1 is the accent, 0 a lighter beat: how each dance is counted.
-const DANCES = [
+const FOLK_DANCES = [
   { id: 'jig', name: 'Jig', feel: 'Quick, in threes', beats: [1, 0, 0, 1, 0, 0] },
   { id: 'reel', name: 'Reel', feel: 'Quick, in fours', beats: [1, 0, 0, 0, 1, 0, 0, 0] },
   { id: 'waltz', name: 'Waltz', feel: 'Turning, in three', beats: [1, 0, 0] },
   { id: 'air', name: 'Air', feel: 'Slow and free', beats: [1, 0, 0, 0] },
   { id: 'lullaby', name: 'Lullaby', feel: 'Slow, rocking', beats: [1, 0, 0, 1, 0, 0] },
+  { id: 'slipjig', name: 'Slip jig', feel: 'Quick, three threes', beats: [1, 0, 0, 1, 0, 0, 1, 0, 0] },
+  { id: 'hornpipe', name: 'Hornpipe', feel: 'Dotted, in fours', beats: [1, 0, 0, 0, 1, 0, 0, 0] },
 ]
+const BAROQUE_DANCES = [
+  { id: 'prelude', name: 'Prelude', feel: 'Broken chords', beats: [1, 0, 0, 0, 1, 0, 0, 0] },
+  { id: 'reel', name: 'Allemande', feel: 'Running, in fours', beats: [1, 0, 0, 0, 1, 0, 0, 0] },
+  { id: 'waltz', name: 'Minuet', feel: 'Poised, in three', beats: [1, 0, 0] },
+  { id: 'sarabande', name: 'Sarabande', feel: 'Slow, leaning on two', beats: [0, 1, 0] },
+  { id: 'gavotte', name: 'Gavotte', feel: 'Steady, in fours', beats: [1, 0, 1, 0] },
+  { id: 'bourree', name: 'Bourrée', feel: 'Quick: long, short, short', beats: [1, 0, 0, 1, 0, 0] },
+  { id: 'jig', name: 'Gigue', feel: 'Leaping, in threes', beats: [1, 0, 0, 1, 0, 0] },
+]
+const STYLES = [
+  { id: 'folk', name: 'Folk', feel: 'A theme, its answer, and a higher turn', dances: FOLK_DANCES },
+  { id: 'baroque', name: 'Baroque', feel: 'Two voices in one line, through several keys', dances: BAROQUE_DANCES },
+  { id: 'plain', name: 'Plain', feel: 'A few simple rules', dances: FOLK_DANCES.slice(0, 5) },
+]
+// For starting with empty bars. The rest are in 4/4.
+const METRES: Record<string, [number, number]> = { waltz: [3, 4], sarabande: [3, 4], jig: [6, 8], lullaby: [6, 8], slipjig: [9, 8] }
 const TONICS = ['C', 'D', 'E', 'F', 'G', 'A', 'Bb']
 const MODES: { id: Mode; feel: string }[] = [
   { id: 'major', feel: 'bright' },
@@ -27,10 +45,19 @@ const player = usePlayer()
 player.state.countIn = false
 
 const way = ref<'sketch' | 'describe' | 'abc'>('sketch')
+const style = ref('folk')
 const dance = ref('jig')
 const tonic = ref('A')
 const mode = ref<Mode>('minor')
+const dances = computed(() => STYLES.find((s) => s.id === style.value)!.dances)
+const modes = computed(() => (style.value === 'baroque' ? MODES.filter((m) => m.id === 'major' || m.id === 'minor') : MODES))
+// Keep the choices on the page true when a style doesn't have the one that was picked.
+watch(style, () => {
+  if (!dances.value.some((d) => d.id === dance.value)) dance.value = 'jig'
+  if (!modes.value.some((m) => m.id === mode.value)) mode.value = mode.value === 'dorian' ? 'minor' : 'major'
+})
 const busy = ref(55)
+const contrast = ref(55)
 const prompt = ref('')
 const abc = ref('')
 const drafts = shallowRef<{ key: string; tune: Tune }[]>([])
@@ -60,7 +87,19 @@ async function run(work: () => Promise<Tune[]>) {
 
 const seed = () => Math.floor(Math.random() * 1_000_000)
 const sketch = () =>
-  run(() => api.sketch({ dance: dance.value, key: { tonic: tonic.value, mode: mode.value }, busy: busy.value / 100, seed: seed(), count: 4 }))
+  run(async () => {
+    await ready
+    return api.sketch({
+      style: style.value,
+      dance: dance.value,
+      key: { tonic: tonic.value, mode: mode.value },
+      busy: busy.value / 100,
+      contrast: contrast.value / 100,
+      seed: seed(),
+      count: 4,
+      instrument: instrument.value!.id,
+    })
+  })
 const describe = () =>
   run(async () => {
     const tune = await api.plan(prompt.value, seed())
@@ -74,7 +113,7 @@ const blank = () => {
     title: 'Untitled',
     beast: 'owl',
     origin: { kind: 'written' },
-    metre: dance.value === 'waltz' ? [3, 4] : dance.value === 'jig' || dance.value === 'lullaby' ? [6, 8] : [4, 4],
+    metre: METRES[dance.value] ?? [4, 4],
     tempo: 100,
     key,
     sections: [{ name: 'A', bars: 8, times: 1, endings: 0 }],
@@ -124,9 +163,18 @@ const isOn = (key: string) => current.value === key && (player.state.playing || 
 
       <form v-if="way === 'sketch'" @submit.prevent="sketch">
         <div class="field">
+          <span id="style-name">Style</span>
+          <div class="dances styles" role="group" aria-labelledby="style-name">
+            <button v-for="s in STYLES" :key="s.id" type="button" class="choice dance" :aria-pressed="style === s.id" @click="style = s.id">
+              <b>{{ s.name }}</b>
+              <span>{{ s.feel }}</span>
+            </button>
+          </div>
+        </div>
+        <div class="field">
           <span id="dance-name">Dance</span>
           <div class="dances" role="group" aria-labelledby="dance-name">
-            <button v-for="d in DANCES" :key="d.id" type="button" class="choice dance" :aria-pressed="dance === d.id" @click="dance = d.id">
+            <button v-for="d in dances" :key="d.id" type="button" class="choice dance" :aria-pressed="dance === d.id" @click="dance = d.id">
               <b>{{ d.name }}</b>
               <span>{{ d.feel }}</span>
               <span class="beats" aria-hidden="true"><i v-for="(b, i) in d.beats" :key="i" :class="{ strong: b }" /></span>
@@ -142,7 +190,7 @@ const isOn = (key: string) => current.value === key && (player.state.playing || 
         <div class="field">
           <span id="mode-name">Colour</span>
           <div class="choices" role="group" aria-labelledby="mode-name">
-            <button v-for="m in MODES" :key="m.id" type="button" class="choice" :aria-pressed="mode === m.id" @click="mode = m.id">
+            <button v-for="m in modes" :key="m.id" type="button" class="choice" :aria-pressed="mode === m.id" @click="mode = m.id">
               <b>{{ m.id[0]!.toUpperCase() + m.id.slice(1) }}</b> {{ m.feel }}
             </button>
           </div>
@@ -153,6 +201,14 @@ const isOn = (key: string) => current.value === key && (player.state.playing || 
             <img src="/art/icon-slower.webp" alt="Few" />
             <input id="busy" v-model.number="busy" type="range" min="0" max="100" />
             <img src="/art/icon-faster.webp" alt="Many" />
+          </div>
+        </div>
+        <div v-if="style !== 'plain'" class="field">
+          <label for="contrast">Light and shade</label>
+          <div class="slider">
+            <span>Even</span>
+            <input id="contrast" v-model.number="contrast" type="range" min="0" max="100" />
+            <span>Dramatic</span>
           </div>
         </div>
         <div class="go">
@@ -229,6 +285,10 @@ form {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 5px;
+}
+
+.styles {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
 
 .dance {

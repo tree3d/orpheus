@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn keeps_the_bars_and_chords_but_not_the_melody() {
         for dance in [Dance::Jig, Dance::Reel, Dance::Waltz, Dance::Air] {
-            let tune = sketch(&Brief { dance, key: Key { tonic: "E".into(), mode: Mode::Dorian }, busy: 0.7, seed: 9 });
+            let tune = sketch(&Brief { style: Default::default(), contrast: 0.5, instrument: None, dance, key: Key { tonic: "E".into(), mode: Mode::Dorian }, busy: 0.7, seed: 9 });
             let score = score(&tune);
             score.validate().unwrap();
             assert_eq!((&score.sections, &score.chords), (&tune.sections, &tune.chords));

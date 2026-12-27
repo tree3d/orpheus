@@ -33,6 +33,7 @@ use crate::{
     library::{Library, Pass, Progress},
     room::{self, Room},
     sketch::{self, Brief},
+    style,
     stems::{self, Stem},
     synth,
     takes::{Studio, Take},
@@ -229,6 +230,9 @@ struct SketchRequest {
 async fn make_sketches(Body(ask): Body<SketchRequest>) -> Result<Json<Vec<Tune>>> {
     if !ask.brief.key.is_valid() {
         return Err(AppError::bad("That key can't be written."));
+    }
+    if !style::offers(ask.brief.style, ask.brief.dance, ask.brief.key.mode) {
+        return Err(AppError::bad("That style doesn't have this dance in this colour."));
     }
     let seeds = (0..ask.count.clamp(1, 8)).map(|i| ask.brief.seed.wrapping_add(i));
     Ok(Json(seeds.map(|seed| sketch::sketch(&Brief { seed, ..ask.brief.clone() })).collect()))

@@ -18,6 +18,7 @@ mod sketch;
 mod solo;
 mod stems;
 mod stretch;
+mod style;
 mod synth;
 mod takes;
 mod theory;

@@ -1,0 +1,252 @@
+% Real folk tunes, for the tests: a sketch must not quote them. All are traditional or long out of copyright. They are
+% plain settings written out from memory, with no pickups and no rests.
+
+X:1
+T:The Kesh
+R:jig
+M:6/8
+L:1/8
+Q:3/8=100
+K:G
+|:"G"G3 GAB|"D"A3 ABd|"G"edd gdd|"D"edB dBA|"G"GAG GAB|"D"ABA ABd|"G"edd gdB|"D"AGF "G"G3:|
+|:"G"B2B d2d|"C"ege "G"dBG|"G"B2B dBG|"D"ABA AGA|"G"BAB dBd|"C"ege "G"dBd|"G"gfg "D"aga|"G"bgg g3:|
+
+X:2
+T:The Irish Washerwoman
+R:jig
+M:6/8
+L:1/8
+Q:3/8=104
+K:G
+|:"G"BGG DGG|"G"BGB dcB|"Am"cAA EAA|"Am"cAc "D"edc|"G"BGG DGG|"G"BGB dcB|"C"cBc "D"Adc|"G"BGG G3:|
+|:"G"gdd Bdd|"G"gdg bag|"D"fdd Add|"D"fdf agf|"C"egg "G"dgg|"C"cgg "G"Bgg|"C"cBc "D"Adc|"G"BGG G3:|
+
+X:3
+T:The Swallowtail Jig
+R:jig
+M:6/8
+L:1/8
+Q:3/8=104
+K:EDor
+|:"Em"GEE BEE|"Em"GEE BAG|"D"FDD ADD|"D"dcd AGF|"Em"GEE BEE|"Em"GEB B2c|"D"dcd AGF|"Em"GEE E3:|
+|:"Em"Bcd e2f|"Em"e2f edB|"Em"Bcd e2f|"Em"edB "D"d3|"Em"Bcd e2f|"Em"e2f edB|"D"dcd AGF|"Em"GEE E3:|
+
+X:4
+T:Haste to the Wedding
+R:jig
+M:6/8
+L:1/8
+Q:3/8=104
+K:D
+|:"D"AFA Agf|"A"ede "D"fdB|"D"AFA AFA|"Em"BEE E2G|"D"AFA Agf|"A"ede "D"fdB|"D"AFA "A"faf|"A"ede "D"d3:|
+|:"D"afa afa|"G"bgb bgb|"D"afa agf|"Em"gee "A"e2g|"D"f3 "G"g3|"D"agf "A"efg|"D"AFA "A"faf|"A"ede "D"d3:|
+
+X:5
+T:The Blarney Pilgrim
+R:jig
+M:6/8
+L:1/8
+Q:3/8=100
+K:DMix
+|:"D"DED DEG|"D"A2A ABc|"G"BAG AGE|"C"GEA "G"GED|"D"DED DEG|"D"A2A ABc|"G"BAG AGE|"G"GED "D"D3:|
+|:"D"ded dBG|"Am"AGA BGE|"D"ded dBG|"Am"AGA "C"GAB|"G"g2e dBG|"Am"AGA BGE|"G"B2G "C"AGE|"G"GED "D"D3:|
+
+X:6
+T:Banish Misfortune
+R:jig
+M:6/8
+L:1/8
+Q:3/8=100
+K:DMix
+|:"D"fed cAG|"D"A2d cAG|"C"F2D DED|"C"FEF GFG|"D"AGA cAG|"D"AGA cde|"D"fed cAG|"C"Adc "D"d3:|
+|:"D"f2d d^cd|"D"f2g agf|"C"e2c cBc|"C"e2f gfe|"D"f2g agf|"C"e2f gfe|"D"fed cAG|"C"Adc "D"d3:|
+
+X:7
+T:Morrison's Jig
+R:jig
+M:6/8
+L:1/8
+Q:3/8=100
+K:EDor
+|:"Em"E3 B3|"Em"EBE "D"AFD|"Em"EDE B3|"D"dcB AFD|"Em"E3 B3|"Em"EBE "D"AFD|"G"G3 "D"FGA|"D"dAF "Em"E3:|
+|:"Em"Bee fee|"Em"aee fee|"Em"Bee fee|"D"a2g fed|"Em"Bee fee|"Em"aee fee|"G"gfe "D"d2A|"D"BAF "Em"E3:|
+
+X:8
+T:Drowsy Maggie
+R:reel
+M:4/4
+L:1/8
+Q:1/2=80
+K:EDor
+|:"Em"E2BE dEBE|"Em"E2BE "D"AFDF|"Em"E2BE dEBE|"G"BABc "D"dAFD:|
+|:"D"d2fd "A"c2ec|"D"defg afge|"D"d2fd "A"c2ec|"G"BABc "D"dAFA:|
+
+X:9
+T:Cooley's Reel
+R:reel
+M:4/4
+L:1/8
+Q:1/2=80
+K:EDor
+|:"Em"EBBA B2EB|"Em"B2AB dBAG|"D"FDAD BDAD|"D"FDAD dAFD|"Em"EBBA B2EB|"Em"B2AB defg|"D"afec dBAF|"D"DEFD "Em"E4:|
+|:"Em"eBB2 efge|"Em"eBB2 gedB|"D"A2FA DAFA|"D"A2FA defg|"Em"eBB2 eBgB|"Em"eBB2 defg|"D"afec dBAF|"D"DEFD "Em"E4:|
+
+X:10
+T:The Harvest Home
+R:reel
+M:4/4
+L:1/8
+Q:1/2=76
+K:D
+|:"D"DAFA DAFA|"D"defe dcBA|"A"eAfA gAfA|"A"edcB AGFE|"D"DAFA DAFA|"D"defe dcBA|"A"eAfA gfec|"D"d2d2 d4:|
+|:"A"eAAA fAAA|"A"gAAA fAAA|"A"eAfA gAfA|"A"edcB AGFE|"D"DAFA DAFA|"D"defe dcBA|"A"eAfA gfec|"D"d2d2 d4:|
+
+X:11
+T:The Star of Munster
+R:reel
+M:4/4
+L:1/8
+Q:1/2=80
+K:ADor
+|:"Am"c2Ac "G"B2GB|"Am"AGEF "G"GEDG|"Am"EAAB cBcd|"Em"edef "G"gedB|"Am"c2Ac "G"B2GB|"Am"AGEF "G"GEDG|"Am"EAAB cded|"Em"cABG "Am"A4:|
+|:"Am"eaab ageg|"G"agbg agef|"G"g2ga gede|"G"gaba gede|"Am"eaab ageg|"G"agbg agef|"Em"gfga "G"gedB|"Em"cABG "Am"A4:|
+
+X:12
+T:The Merry Blacksmith
+R:reel
+M:4/4
+L:1/8
+Q:1/2=80
+K:D
+|:"D"d2dA BAFA|"D"ABdA BAFA|"D"ABde "G"f2ed|"Em"Beed "A"egfe|"D"d2dA BAFA|"D"ABdA BAFA|"D"ABde "G"f2ed|"A"BedB "D"d4:|
+|:"D"a2ag f2fe|"D"d2dA BAFA|"D"ABde "G"f2ed|"Em"Beed "A"egfe|"D"a2ag f2fe|"D"d2dA BAFA|"D"ABde "G"f2ed|"A"BedB "D"d4:|
+
+X:13
+T:The Silver Spear
+R:reel
+M:4/4
+L:1/8
+Q:1/2=80
+K:D
+|:"D"A2FA BAFA|"D"dfed "G"BcdB|"D"A2FA BAFA|"G"dfed "A"BcdB|"D"A2FA BAFA|"D"dfed "G"BcdB|"D"defg "A"afge|"A"dfec "D"d4:|
+|:"D"faaf "G"bfaf|"G"gfed "A"BcdB|"D"faaf "G"bfaf|"G"gfed "A"efge|"D"faaf "G"bfaf|"G"gfed "A"BcdB|"D"defg "A"afge|"A"dfec "D"d4:|
+
+X:14
+T:Scarborough Fair
+R:waltz
+M:3/4
+L:1/8
+Q:1/4=104
+K:ADor
+"Am"A4 A2|"Am"e4 e2|"G"B3c B2|"Am"A6|"Am"A2 e2 g2|"C"a4 g2|"D"e2 f2 d2|"Am"e6||
+"Am"a4 a2|"Am"a4 a2|"C"g4 e2|"G"e2 d2 c2|"G"B2 G4|"Am"A4 e2|"G"d2 c2 B2|"Am"A6||
+
+X:15
+T:Si Bheag, Si Mhor
+R:waltz
+M:3/4
+L:1/8
+Q:1/4=108
+K:D
+"D"f3e d2|"D"d2 de d2|"G"B4 A2|"D"F4 A2|"G"BABc d2|"A"e4 de|"D"f2 f2 e2|"G"d6||
+"G"B4 e2|"D"A4 d2|"A"F4 E2|"D"D4 f2|"G"B4 e2|"D"A4 dc|"G"B2 A2 "A"c2|"D"d6||
+
+X:16
+T:The Star of the County Down
+R:waltz
+M:3/4
+L:1/8
+Q:1/4=126
+K:Am
+"Am"A4 AG|"C"A2 c2 d2|"Am"e2 dc A2|"G"G4 EG|"Am"A4 AG|"C"A2 c2 d2|"G"e2 dc d2|"G"d4 eg||
+"Am"a4 ge|"Am"e2 dc A2|"C"c2 cd e2|"G"d4 eg|"Am"A4 AG|"C"A2 c2 d2|"Em"e2 dc AG|"Am"A6||
+
+X:17
+T:New Britain
+R:waltz
+M:3/4
+L:1/8
+Q:1/4=88
+K:G
+"G"G4 BG|"G"B4 A2|"C"G4 E2|"G"D6|"G"G4 BG|"G"B4 A2|"D"d6|"D"d4 Bd||
+"G"d4 BG|"G"B4 A2|"C"G4 E2|"G"D4 D2|"G"G4 BG|"G"B4 "D"A2|"G"G6|"G"G6||
+
+X:18
+T:The Londonderry Air
+R:air
+M:4/4
+L:1/8
+Q:1/4=66
+K:C
+"C"E3D EAGE|"F"DCA,3 CEF|"C"G3A GECE|"G"D5 B,CD|"C"E3D EAGE|"F"DCA,3 B,CD|"C"E3F "G"EDCD|"C"C8||
+"F"c3B BAGA|"C"GEC3 GAB|"F"c3B "C"BAGE|"G"D5 GGG|"C"e3d "F"dcAc|"C"GEC3 B,CD|"C"EAGE "G"DCA,B,|"C"C8||
+
+X:19
+T:Auld Lang Syne
+R:air
+M:4/4
+L:1/8
+Q:1/4=84
+K:G
+"G"G3F G2B2|"D"A3G A2B2|"G"G3G B2d2|"C"e6 e2|"G"d3B B2G2|"D"A3G A2B2|"C"G3E "D"E2D2|"G"G8||
+"G"d3B B2G2|"D"A3G A2e2|"G"d3B B2d2|"C"e6 g2|"G"d3B B2G2|"D"A3G A2B2|"C"G3E "D"E2D2|"G"G8||
+
+X:20
+T:Greensleeves
+R:lullaby
+M:6/8
+L:1/8
+Q:3/8=56
+K:Am
+"Am"c2d e>fe|"G"d2B G>AB|"Am"c2A A>^GA|"E"B2^G E3|"Am"c2d e>fe|"G"d2B G>AB|"Am"c>BA "E"^G>^F^G|"Am"A3 A3||
+"C"g3 g>fe|"G"d2B G>AB|"Am"c2A A>^GA|"E"B2^G E3|"C"g3 g>fe|"G"d2B G>AB|"Am"c>BA "E"^G>^F^G|"Am"A3 A3||
+
+X:21
+T:The Skye Boat Song
+R:lullaby
+M:6/8
+L:1/8
+Q:3/8=50
+K:G
+"G"D>ED G2G|"Am"A>BA d3|"G"B>AB "Em"E2E|"C"D3 "G"D3|"G"D>ED G2G|"Am"A>BA d3|"G"B>AB "Em"E2E|"D"D3 "G"G3||
+"Em"B>GB B3|"Am"A>EA A3|"Em"G>EG G3|"C"E3 E3|"Em"B>GB B3|"Am"A>EA A3|"Em"G>EG "C"E2E|"D"D3 "G"G3||
+
+X:22
+T:God Rest You Merry, Gentlemen
+R:air
+M:4/4
+L:1/8
+Q:1/4=92
+K:Em
+"Em"E2B2 B2A2|"C"G2F2 E2D2|"Am"E2F2 G2A2|"Em"B8|"Em"E2B2 B2A2|"C"G2F2 E2D2|"Am"E2F2 G2A2|"Em"B8||
+"Am"c2A2 B2c2|"G"d2e2 B2A2|"Em"G2E2 F2G2|"Am"A4 G2A2|"G"B3c d2e2|"Em"B2A2 G2F2|"Am"E4 "G"G2F2|"Em"E8||
+
+X:23
+T:Simple Gifts
+R:air
+M:4/4
+L:1/8
+Q:1/4=80
+K:G
+"G"G2GA BGBc|"G"d2dc B2AG|"D"A2AB A2AG|"D"A2F2 D4|"G"G2GA BGBc|"G"d2dc B2AB|"D"A2G2 F2A2|"G"G8||
+"G"d4 B3A|"G"BcBA G3G|"D"A2AB A2AG|"D"A2F2 D3D|"G"G4 G3A|"G"B2Bc d2cB|"D"A2B2 A2G2|"G"G8||
+
+X:24
+T:Ode to Joy (Beethoven)
+R:air
+M:4/4
+L:1/8
+Q:1/4=88
+K:C
+"C"E2E2 F2G2|"G"G2F2 E2D2|"C"C2C2 D2E2|"G"E3D D4|"C"E2E2 F2G2|"G"G2F2 E2D2|"C"C2C2 D2E2|"G"D3C "C"C4||
+"G"D2D2 E2C2|"G"D2EF E2C2|"G"D2EF E2D2|"C"C2D2 "G"G,4|"C"E2E2 F2G2|"G"G2F2 E2D2|"C"C2C2 D2E2|"G"D3C "C"C4||
+
+X:25
+T:My Bonnie
+R:waltz
+M:3/4
+L:1/8
+Q:1/4=126
+K:G
+"G"B3A G2|"C"A2 G2 E2|"G"D4 B,2|"G"B,4 D2|"G"B3A G2|"A7"G2 F2 G2|"D"A6|"D"A4 D2||
+"G"B3A G2|"C"A2 G2 E2|"G"D4 B,2|"G"B,4 D2|"C"E2 A2 G2|"D"F2 E2 F2|"G"G6|"G"G6||

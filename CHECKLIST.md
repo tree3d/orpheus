@@ -4,8 +4,9 @@ The live state of the build, kept so that anyone can stop it or take it over at 
 
 **Marks:** `[x]` done and checked · `[~]` started, not finished or not checked · `[ ]` not started
 
-**Last updated:** 2026-12-27, first public version prepared
-**Working on now:** nothing. Next: hear what players say, then see "What could come next"
+**Last updated:** 2026-12-27, sketches in a style, and tunes placed where they are easiest to play
+**Working on now:** nothing. A player finds the new sketches much more interesting. Next: upbeats, and fewer high frets
+in preludes, allemandes and gigues
 
 ---
 
@@ -80,7 +81,7 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 ## 2. Rust server (`server`)
 
 `cargo run` serves `http://127.0.0.1:5758`. Settings: `ORPHEUS_PORT`, `ORPHEUS_DATA`, `ORPHEUS_WEB`,
-`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 43 tests pass, clippy is clean.
+`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 50 tests pass, clippy is clean.
 
 **Core**
 - [x] Tune model: fractions, sections, repeats, endings, validation (`tune.rs`, `time.rs`, `theory.rs`)
@@ -91,6 +92,10 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 
 **Making music**
 - [x] Sketch composer: seeded, no AI model needed (`sketch.rs`)
+- [x] Sketches in a style: folk and baroque, 14 dances (`style.rs`, rules in `styles/*.json`). Written from the outside
+      in: form, light and shade, skeleton, surface. No bar is taken from an existing tune. See "Learned about style"
+- [x] The same judged by a player: "much less boring and more interesting"
+- [x] Placing a tune in the octave where it lies best under the hand, not the nearest one that fits (`arrange.rs`)
 - [x] Arranger: transpose, simplify, ornament, harmony line, straight to lilting (`arrange.rs`)
 - [x] ABC writer for YuE2, reader for YuE2 and ordinary folk ABC (`abc/`)
 
@@ -133,7 +138,7 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 - [x] Library: the mosaic floor of tunes (`pages/index.vue`)
 - [x] "Tunes" scrolls to the tunes from any page, and the name at the top scrolls back up (`app.vue`)
 - [x] Tuning under every instrument, and a note with octaves, pairs and a high string for the chosen one (`words.ts`)
-- [x] Compose: sketches, YuE2 drafts (`pages/compose.vue`)
+- [x] Compose: sketches with a style and light and shade; YuE2 drafts (`pages/compose.vue`)
 - [~] Compose: pasted ABC and empty bars. The server side is tested; the two buttons were not pressed in a browser
 - [x] Tile view (`TileFloor.vue`) and score view, drawn by VexFlow (`ScoreView.vue`)
 - [x] Player: play, loop, count-in, tempo (`composables/usePlayer.ts`)
@@ -167,6 +172,11 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 
 ## What could come next
 
+- [ ] More styles: a file of rules in `styles/`, a few lines in `style.rs` and one in `compose.vue`
+- [ ] Upbeats, which gavottes, bourrées and most folk tunes start with
+- [ ] Pieces by great composers in the library, for playing
+- [ ] Notes sounding together (double stops) in the melody
+- [ ] A warning when a tune has notes too fast to play
 - [ ] Exercises written around what the player keeps missing
 - [ ] The same tune at several difficulty levels side by side. "Simplify" makes one easier version today
 - [ ] Fold repeated bars in YuE2 drafts, which come out long and written in full
@@ -193,6 +203,40 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 - Backgrounds for tunes of four minutes are untested; they need about 12 GB of free GPU memory. Strings can come out
   with a soft beat, and the page says so.
 - YuE2 gives no progress, so a recording only shows time elapsed.
+
+## Learned about tunes worth playing
+
+- **Six tunes were judged blind by a player**, five drafted by YuE2 and one plain sketch. All were called boring, though
+  nearly all passed the numeric checks. Those checks find mistakes; they don't find music.
+- **The player's complaints could be measured.** Real tunes change string on 29 to 55% of their notes on an octave
+  mandolin, and the drafts on 14 to 20%, with up to 35 notes in a row on one string.
+- **YuE2 at higher temperature** gave wilder drafts, and at 1.5 mostly broken ones. Asked in words, it kept to the metre
+  in half of them; with the first lines of the score written for it, in all 18.
+- **A tune put together from bars of real tunes** was rejected by the player as a stitched sheet of recognisable bars,
+  even with rules for joining them. Taking one or two pieces for a whole style was the other mistake.
+
+## Learned about style
+
+What a style is made of, and what `styles/*.json` holds:
+
+- **Baroque phrases are chains of patterns** that composers learned by heart, each with its chords, main melody notes
+  and bass, and its place in a phrase: openings, answers, sequences, bridges, cadences. The list is in
+  [Open Music Theory](https://viva.pressbooks.pub/openmusictheory/chapter/galant-schemas-summary/), after Gjerdingen.
+- **A baroque dance** has two repeated parts. The first goes to the fifth, or in minor to the relative major or minor
+  fifth; the second travels and comes home, often [rhyming with the first cadence](https://en.wikipedia.org/wiki/Binary_form).
+  A phrase is [opening, spinning out, close](https://en.wikipedia.org/wiki/Fortspinnung). Each dance has its own rhythm.
+- **One line, two voices.** Solo string music leaps between a higher and a lower line, each moving by step.
+- **An Irish dance tune** is an eight-bar strain and a second, higher one, the "turn". Phrases repeat with small changes,
+  the third strays most, and the last returns. It swings between two chords and often
+  leaves out a note or two of the scale.
+- **Tension** comes from [harmony, the number of notes and height](https://www.media.mit.edu/publications/a-quantitative-parametric-model-of-musical-tension),
+  but **height must not simply follow it**. When it did, 71% of the folk sketches climbed steadily and most ended high.
+  A player saw it in the pictures at once. Real tunes move in waves: they turn back all the time, mostly close low, and
+  have their high point anywhere. The line now has its own waves, a different one for each phrase, and a test guards it.
+- **Any good line** has one high point, turns back after a leap, and passes through foreign notes by step.
+
+Tests write about 1,500 tunes. Of the bars with more than four notes, fewer than 1 in 200 also occur in the 36 real scores
+they are compared with, and never two in a row.
 
 ## Learned about getting a plucked sound
 

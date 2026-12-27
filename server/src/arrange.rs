@@ -3,6 +3,7 @@
 use serde::Deserialize;
 
 use crate::{
+    fingering::{Hand, awkwardness, finger},
     instrument::Instrument,
     theory::Chord,
     time::{Q, floor_to, q, whole},
@@ -56,7 +57,12 @@ pub struct Fit {
     pub folded: usize,
 }
 
-/// Moves a tune onto an instrument: whole octaves if that works, then any shift, then note by note.
+/// How much easier a tune has to become to be moved one semitone further from where it was written.
+const FARTHER: f64 = 0.02;
+
+/// Moves a tune onto an instrument: whole octaves if that works, then any shift, then note by note. Of several that
+/// work, it takes the one that lies best under the hand. Just fitting is not enough: high up, a tune ends up on one
+/// string.
 pub fn fit(tune: &Tune, instrument: &Instrument) -> (Tune, Fit) {
     let (low, high) = (instrument.lowest(), instrument.highest());
     let bounds = tune.melody.iter().map(|n| n.pitch).fold(None, |range: Option<(i32, i32)>, p| {
@@ -64,8 +70,20 @@ pub fn fit(tune: &Tune, instrument: &Instrument) -> (Tune, Fit) {
     });
     let Some((lowest, highest)) = bounds else { return (tune.clone(), Fit::default()) };
     let fits = |s: &i32| lowest + s >= low && highest + s <= high;
-    let octaves = (-3..=3).map(|o| o * 12).filter(fits).min_by_key(|s| s.abs());
-    if let Some(semitones) = octaves.or_else(|| (-36..=36).filter(fits).min_by_key(|s| s.abs())) {
+    let trouble = |semitones: &i32| {
+        let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch + semitones).collect();
+        let played = finger(&pitches, instrument, Hand::Free).map_or(f64::MAX, |places| awkwardness(&places));
+        played + FARTHER * f64::from(semitones.abs())
+    };
+    let easiest = |shifts: Vec<i32>| {
+        // Working out the fingering takes a moment, so not where there is nothing to choose.
+        if shifts.len() < 2 {
+            return shifts.first().copied();
+        }
+        shifts.into_iter().map(|s| (trouble(&s), s)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, s)| s)
+    };
+    let octaves = (-3..=3).map(|o| o * 12).filter(fits).collect();
+    if let Some(semitones) = easiest(octaves).or_else(|| easiest((-11..=11).filter(fits).collect())).or_else(|| (-36..=36).filter(fits).min_by_key(|s| s.abs())) {
         return (transpose(tune, semitones), Fit { semitones, folded: 0 });
     }
     let mut folded = 0;
@@ -226,6 +244,19 @@ mod tests {
         let bent = lilt(&tune).unwrap();
         assert_eq!((bent.melody[0].dur, bent.melody[1].dur), (whole(1), q(1, 2)));
         assert_eq!((bent.metre, bent.bar_count()), ((12, 8), 3));
+    }
+
+    #[test]
+    fn puts_a_high_tune_where_it_can_be_played() {
+        // It fits an octave mandolin as written, but only on the top string, up to the twelfth fret.
+        let mut tune = small_jig();
+        for (n, pitch) in tune.melody.iter_mut().zip([64, 69, 72, 76, 74, 72, 71, 69, 67, 69, 72, 69]) {
+            n.pitch = pitch;
+        }
+        let mandolin = instrument::find("octave-mandolin").unwrap();
+        assert_eq!(fit(&tune, mandolin).1.semitones, -12);
+        // One that already lies well stays where it is.
+        assert_eq!(fit(&small_jig(), mandolin).1.semitones, 0);
     }
 
     #[test]

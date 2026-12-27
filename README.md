@@ -11,7 +11,7 @@ It runs on your own computer, and it's free.
 
 Every tune has an animal. Each bar you can play cleanly lays more of its mosaic, until the whole animal is there.
 
-- **Compose.** Sketch four dance tunes at a time (no AI needed), describe one to an AI, paste ABC, or start with empty bars.
+- **Compose.** Sketch four new tunes at a time in a folk or baroque style (no AI needed), describe one to an AI, paste ABC, or start with empty bars.
 - **Practise.** Every note shows its string, fret and finger. Slow down, loop, count in, and mute any part.
 - **Play along.** Have a band recorded for a tune, from a folk session to a film score, and play the melody over it at any tempo.
 - **Be heard.** Play into the microphone, and Orpheus marks the notes it didn't hear.
@@ -162,5 +162,7 @@ Orpheus's own code and pictures are under the [MIT licence](LICENSE).
 - Scores in the browser are drawn by [VexFlow](https://vexflow.com) (MIT). The typefaces are Handjet and Alegreya Sans
   (SIL Open Font License).
 - The starter tunes are traditional, apart from "Ode to Joy" by Beethoven. All are long out of copyright.
+- The real tunes that the tests compare sketches with are traditional or long out of copyright. The Bach and Barbella
+  follow public domain scores of the [Mutopia Project](https://www.mutopiaproject.org).
 - The pictures were generated with GPT Image 2.5 Sunburst.
 - The Windows download lists the licences of everything inside it in `THIRD-PARTY.txt`.

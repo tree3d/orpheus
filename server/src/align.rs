@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn follows_a_performance_that_drifts() {
         let key = Key { tonic: "A".into(), mode: Mode::Minor };
-        let tune = sketch(&Brief { dance: Dance::Air, key, busy: 0.4, seed: 5 });
+        let tune = sketch(&Brief { style: Default::default(), contrast: 0.5, instrument: None, dance: Dance::Air, key, busy: 0.4, seed: 5 });
         let guitar = instrument::find("classical-guitar").unwrap();
         let (tune, _) = crate::arrange::fit(&tune, guitar);
         let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch).collect();
