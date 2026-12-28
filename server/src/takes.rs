@@ -13,12 +13,14 @@ use crate::{
     abc,
     align::align,
     band::{self, Band},
-    beat,
+    beat, duet,
     error::{AppError, Result},
+    fingering::Hand,
+    fuller::Level,
     instrument::Instrument,
     library::{Library, now, read_folder, read_json, write_file, write_json},
-    plucked,
-    solo::solo,
+    plucked, room,
+    solo::{accompaniment, solo},
     stretch::stretch,
     time::to_f64,
     tune::Tune,
@@ -31,6 +33,8 @@ const TRACE: f64 = 0.03;
 const RETRIES: u64 = 5;
 /// How often to try for a background that keeps time.
 const BACKGROUND_TRIES: u64 = 4;
+/// How often to try for bass and chords that keep to the score.
+const UNDER_TRIES: u64 = 3;
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -42,10 +46,16 @@ pub struct Take {
     /// Who plays, if this is a background to practise over and not the tune itself.
     #[serde(default)]
     pub background: Option<Band>,
+    /// With bass and chords, or the melody alone.
+    #[serde(default)]
+    pub level: Level,
     /// What the player asked for, in their own words.
     #[serde(default)]
     pub mood: String,
     pub abc: String,
+    /// The score of the second take, for the bass and chords.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under: Option<String>,
     /// The tune as it was when recorded, so later edits can't put the cursor out.
     pub tune: Tune,
     pub created: u64,
@@ -126,14 +136,18 @@ impl Studio {
         self: &Arc<Self>,
         tune: Tune,
         instrument: &'static Instrument,
+        level: Level,
         background: Option<Band>,
         mood: &str,
         seed: u64,
     ) -> Result<Take> {
         let (fitted, _) = crate::arrange::fit(&tune, instrument);
+        let scores = Scores::of(&fitted, instrument, level);
+        // A tune without chords has nothing to put under it.
+        let level = if background.is_none() && scores.under.is_some() { Level::Intermediate } else { Level::Basic };
         let (style, score) = match background {
-            Some(band) => (band::style(&fitted, band, mood), band::score(&fitted)),
-            None => (yue2::style(&fitted, instrument, mood), solo(&fitted, instrument)),
+            Some(band) => (band::style(&fitted, band, mood), &band::score(&fitted)),
+            None => (yue2::style(&fitted, instrument, mood), &scores.melody),
         };
         let created = now();
         let take = Take {
@@ -142,8 +156,10 @@ impl Studio {
             style,
             seed,
             background,
+            level,
             mood: mood.trim().into(),
-            abc: abc::write_for_yue2(&score),
+            abc: abc::write_for_yue2(score),
+            under: scores.under.as_ref().filter(|_| level == Level::Intermediate).map(abc::write_for_yue2),
             tune: fitted,
             created,
             status: Status::Recording,
@@ -156,7 +172,7 @@ impl Studio {
         tokio::spawn(async move {
             let made = match background {
                 Some(_) => studio.make_background(&tune.id, &job).await,
-                None => studio.make(&tune.id, &job, instrument).await,
+                None => studio.make(&tune.id, &job, Scores::of(&job.tune, instrument, job.level)).await,
             };
             match made {
                 Ok(report) => (job.status, job.report) = (Status::Ready, Some(report)),
@@ -177,14 +193,13 @@ impl Studio {
     /// YuE2 often starts out plucked and then brings in a bow. So when that happens, what came before is kept, and it
     /// plays on from there again. The take with the fewest
     /// other faults and then the least bowing wins.
-    async fn make(&self, tune: &str, take: &Take, instrument: &Instrument) -> Result<Report> {
-        let score = Arc::new(solo(&take.tune, instrument));
+    async fn perform(&self, tune: &str, take: &Take, abc: &str, score: Tune, seed: u64) -> Result<(Vec<u8>, Report)> {
+        let score = Arc::new(score);
         let started = Instant::now();
         let mut best: Option<((usize, f64), Vec<u8>, Report)> = None;
         let (mut kept, mut from, mut back) = (Vec::new(), 0.0, 0.0);
         for again in 0..=RETRIES {
-            let seed = take.seed + again;
-            let performance = match self.yue2.record(&take.abc, &take.style, seed, length(&take.tune), &kept).await {
+            let performance = match self.yue2.record(abc, &take.style, seed + again, length(&take.tune), &kept).await {
                 Ok(performance) => performance,
                 // A take with some bowing is better than none.
                 Err(e) if best.is_none() => return Err(e),
@@ -209,6 +224,35 @@ impl Studio {
             kept.truncate(((at - back).max(0.0) * TOKENS_PER_SECOND) as usize);
         }
         let (_, flac, report) = best.expect("the first try either gives a take or returns");
+        Ok((flac, report))
+    }
+
+    /// The melody, and at the intermediate level a second take under it.
+    async fn make(&self, tune: &str, take: &Take, scores: Scores) -> Result<Report> {
+        let (mut flac, mut report) = self.perform(tune, take, &take.abc, scores.melody.clone(), take.seed).await?;
+        if let (Some(score), Some(abc)) = (scores.under, &take.under) {
+            let mut laid = None;
+            for again in 0..UNDER_TRIES {
+                // Far from the melody's own seeds, so that neither take is a copy of the other's tries.
+                let made = self.perform(tune, take, abc, score.clone(), take.seed + 1000 * (again + 1)).await;
+                let Ok((low, low_report)) = made else { break };
+                let (high, melody, score) = (flac.clone(), scores.melody.clone(), score.clone());
+                let (starts, low_starts) = (report.bar_starts.clone(), low_report.bar_starts.clone());
+                laid = tokio::task::spawn_blocking(move || lay_under(&high, &melody, &starts, &low, &score, &low_starts))
+                    .await
+                    .map_err(|_| AppError::upstream("Putting the two takes together failed."))??;
+                if laid.is_some() || report.bar_starts.is_empty() {
+                    break;
+                }
+            }
+            let (verdict, detail) = if let Some((both, starts)) = laid {
+                (flac, report.bar_starts) = (both, starts);
+                (Verdict::Good, "A second take, laid under the melody bar by bar.")
+            } else {
+                (Verdict::Bad, "Could not be lined up with the melody, so this is the melody alone.")
+            };
+            report.checks.push(Check { name: "Bass and chords".into(), verdict, detail: detail.into() });
+        }
         write_file(&self.library.take_path(tune, &take.id, "flac")?, &flac).await?;
         Ok(report)
     }
@@ -282,6 +326,34 @@ impl Studio {
             _ => Ok(()),
         }
     }
+}
+
+/// What YuE2 is given to play: the melody, and what goes under it at the intermediate level.
+struct Scores {
+    melody: Tune,
+    under: Option<Tune>,
+}
+
+impl Scores {
+    fn of(tune: &Tune, instrument: &Instrument, level: Level) -> Scores {
+        let under = match level {
+            Level::Basic => vec![],
+            Level::Intermediate => room::place(tune, instrument, Hand::Free, level).under,
+        };
+        let under = (!under.is_empty()).then(|| accompaniment(tune, &under));
+        Scores { melody: solo(tune, instrument), under }
+    }
+}
+
+/// Both takes in one, and where its bars start. `None` if either lost its place in the score.
+fn lay_under(high: &[u8], melody: &Tune, starts: &[f64], low: &[u8], under: &Tune, low_starts: &[f64]) -> Result<Option<(Vec<u8>, Vec<f64>)>> {
+    let (high, low) = (decode(high)?, decode(low)?);
+    if high.rate != low.rate {
+        return Ok(None);
+    }
+    let lead = duet::Part { score: melody, channels: &high.channels, mono: &high.mono, bars: starts };
+    let follow = duet::Part { score: under, channels: &low.channels, mono: &low.mono, bars: low_starts };
+    Ok(duet::join(&lead, &follow, high.rate).and_then(|d| Some((duet::flac(&d.channels, high.rate)?, d.bar_starts))))
 }
 
 struct Sound {
@@ -487,6 +559,27 @@ mod tests {
         for c in &report.checks {
             println!("{:?} {}: {}", c.verdict, c.name, c.detail);
         }
+    }
+
+    /// Lays one real recording under another: `DUET=melody.abc,melody.flac,under.abc,under.flac,out.flac cargo test
+    /// real_duet -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs two recordings"]
+    fn real_duet() {
+        let files = std::env::var("DUET").unwrap();
+        let files: Vec<&str> = files.split(',').collect();
+        let part = |abc: &str, flac: &str| {
+            let score = abc::read(&std::fs::read_to_string(abc).unwrap()).unwrap();
+            let flac = std::fs::read(flac).unwrap();
+            let starts = check(&score, &flac).unwrap().0.bar_starts;
+            (score, flac, starts)
+        };
+        let ((melody, high, starts), (under, low, low_starts)) = (part(files[0], files[1]), part(files[2], files[3]));
+        let laid = lay_under(&high, &melody, &starts, &low, &under, &low_starts).unwrap();
+        println!("rough {starts:.2?}\n      {low_starts:.2?}");
+        let (flac, starts) = laid.expect("both keep to the score");
+        println!("fine  {starts:.2?}");
+        std::fs::write(files[4], flac).unwrap();
     }
 
     /// The same for a background: `TAKE_JSON=x.json TAKE_FLAC=x.flac cargo test real_background -- --ignored --nocapture`

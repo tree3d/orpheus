@@ -11,6 +11,7 @@ It runs on your own computer, and it's free.
 
 Every tune has an animal. Each bar you can play cleanly lays more of its mosaic, until the whole animal is there.
 
+- **Two levels.** Play the melody alone, or with a bass and easy chords under it, worked out for your instrument. The AI recordings can have them too.
 - **Compose.** Sketch four new tunes at a time in a folk or baroque style (no AI needed), describe one to an AI, paste ABC, or start with empty bars.
 - **Practise.** Every note shows its string, fret and finger. Slow down, loop, count in, and mute any part.
 - **Play along.** Have a band recorded for a tune, from a folk session to a film score, and play the melody over it at any tempo.

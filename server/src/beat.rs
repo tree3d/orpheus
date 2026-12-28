@@ -188,7 +188,7 @@ mod tests {
             let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch).collect();
             let places = finger(&pitches, guitar, Hand::Free);
             let Some(places) = places else { continue };
-            let sound = render(&tune, guitar, &places, Stem::Backing, pace);
+            let sound = render(&tune, guitar, &places, &[], Stem::Backing, pace);
             let bar = to_f64(tune.bar_length()) * 60.0 / tune.tempo / pace;
             let bars = tune.unfold().bars.len();
             // The stem has a bar of lead-in. The rough guess is out by up to a tenth of a second, here and there.

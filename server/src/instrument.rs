@@ -22,6 +22,8 @@ pub struct Instrument {
     pub reach: Vec<(u8, i32, f64)>,
     /// The highest place of the hand that still counts as first position.
     pub first_position: i32,
+    /// Played with a pick, which can't leave out a string between two others. Fingers can.
+    pub pick: bool,
     /// Guitars are written an octave above where they sound.
     pub written_octaves_up: i32,
     pub voice: Voice,

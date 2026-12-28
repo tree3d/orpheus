@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { Extras, Hand, Instrument, PlayedNote, Progress, Room, StemName, Tune } from '~/utils/types'
+import type { Extras, Hand, Instrument, Level, PlayedNote, Progress, Room, StemName, Tune } from '~/utils/types'
 import { api, messageOf } from '~/utils/api'
 import { Listener } from '~/utils/hearing'
 import { playedRange, type BarRange } from '~/utils/range'
-import { chordName, felt, plural } from '~/utils/words'
+import { chordName, felt, playerOf, plural } from '~/utils/words'
 
 const props = defineProps<{ tune: Tune; instrument: Instrument; progress: Progress | null; extras: Extras | null }>()
 const emit = defineEmits<{ progress: [progress: Progress] }>()
+const level = defineModel<Level>('level', { required: true })
 
 const player = usePlayer({ mixer: true })
 const ear = useEar()
@@ -40,7 +41,7 @@ async function open() {
   const mine = ++opening
   trouble.value = ''
   try {
-    const on = { tune: props.tune, instrument: props.instrument.id, hand: hand.value }
+    const on = { tune: props.tune, instrument: props.instrument.id, hand: hand.value, level: level.value }
     const next = await api.room(on)
     if (mine !== opening) return
     room.value = next
@@ -53,7 +54,7 @@ async function open() {
     if (mine === opening) trouble.value = messageOf(e)
   }
 }
-watch([() => props.tune, () => props.instrument.id, hand], open, { immediate: true })
+watch([() => props.tune, () => props.instrument.id, hand, level], open, { immediate: true })
 watch(background, (id) => player.setBackground(id))
 
 function applyRange() {
@@ -133,7 +134,7 @@ useEveryFrame(() => {
     currentRange = player.state.loop ? order : { from: Math.floor(at / bar_length), to: bars.length }
     // Allow a tenth of a second early, and a third late: sound cards add delay of their own.
     const perSecond = (room.value.tune.tempo * player.state.pace) / 6000
-    listener = new Listener(notesOf(currentRange.from, currentRange.to), ear.hertzPerBin(), { early: 0.1 * perSecond, late: 0.33 * perSecond })
+    listener = new Listener(notesOf(currentRange.from, currentRange.to), ear.hertzPerBin(), { early: 0.1 * perSecond, late: 0.33 * perSecond }, room.value.playing.under)
     listeningFrom = currentRange.from
   }
   const spectrum = ear.spectrum()
@@ -165,7 +166,7 @@ player.onPass((pass) => {
 async function settle(pass: { bars: number[]; pace: number }, clean: boolean, missedBars: number[] = []) {
   unjudged.value = null
   try {
-    const next = await api.recordPass(props.tune.id, props.instrument.id, { ...pass, clean, missed: missedBars })
+    const next = await api.recordPass(props.tune.id, playerOf(props.instrument, level.value), { ...pass, clean, missed: missedBars })
     emit('progress', next)
     if (clean && pass.pace < 100) {
       setPace(pass.pace + 10)
@@ -252,7 +253,7 @@ async function printScore() {
 
 async function savePdf() {
   try {
-    const file = await api.file({ tune: props.tune, instrument: props.instrument.id, hand: hand.value }, 'pdf')
+    const file = await api.file({ tune: props.tune, instrument: props.instrument.id, hand: hand.value, level: level.value }, 'pdf')
     saveFile(file, `${props.tune.id}.pdf`)
   } catch (e) {
     trouble.value = messageOf(e)
@@ -266,6 +267,19 @@ async function savePdf() {
       <div class="choices" role="group" aria-label="Show the tune as">
         <button class="choice" type="button" :aria-pressed="view === 'tiles'" @click="view = 'tiles'">Tiles</button>
         <button class="choice" type="button" :aria-pressed="view === 'score'" @click="view = 'score'">Score</button>
+      </div>
+      <div class="choices" role="group" aria-label="Level">
+        <button class="choice" type="button" :aria-pressed="level === 'basic'" title="The melody alone" @click="level = 'basic'">Basic</button>
+        <button
+          class="choice"
+          type="button"
+          :aria-pressed="level === 'intermediate'"
+          :disabled="!tune.chords.length"
+          :title="tune.chords.length ? 'With a bass and easy chords, in one hand pose for as long as possible' : 'This tune has no chords yet. Add some in the Workshop.'"
+          @click="level = 'intermediate'"
+        >
+          Intermediate
+        </button>
       </div>
       <label class="tick">
         <input type="checkbox" :checked="hand === 'home'" @change="hand = hand === 'home' ? 'free' : 'home'" />
@@ -304,6 +318,7 @@ async function savePdf() {
             <span><i class="middle" />Middle</span>
             <span><i class="ring" />Ring</span>
             <span><i class="little" />Little finger</span>
+            <span v-if="room.under.length"><i class="under" />Narrow: bass and chords, held as long as they are drawn</span>
           </template>
           <span v-if="moved" class="moved">{{ moved }}</span>
         </div>
@@ -443,6 +458,13 @@ async function savePdf() {
   margin-right: 7px;
   vertical-align: -3px;
   clip-path: var(--cut-a);
+}
+
+.legend .under {
+  height: 9px;
+  vertical-align: 1px;
+  background: var(--stone-lit);
+  opacity: 0.8;
 }
 
 .open {

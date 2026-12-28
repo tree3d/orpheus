@@ -8,8 +8,9 @@ use midly::{
 };
 
 use crate::{
-    engrave::{Bar, Event},
+    engrave::{Bar, Event, UnderEvent},
     error::{AppError, Result},
+    fuller::{self, Under},
     instrument::Instrument,
     theory::{Chord, Mode},
     time::{Q, whole},
@@ -19,7 +20,7 @@ use crate::{
 /// Divisible by every note length a tune may contain.
 const TICKS: i64 = 480;
 
-pub fn midi(tune: &Tune) -> Vec<u8> {
+pub fn midi(tune: &Tune, under: &[Under]) -> Vec<u8> {
     let played = tune.unfold();
     let conductor = vec![
         meta(0, MetaMessage::TrackName(tune.title.as_bytes())),
@@ -29,6 +30,10 @@ pub fn midi(tune: &Tune) -> Vec<u8> {
     ];
     let melody: Vec<Note> = played.melody.iter().map(|(_, n)| *n).collect();
     let mut tracks = vec![conductor, notes_track(b"Melody", 0, &melody)];
+    if !under.is_empty() {
+        let low: Vec<Note> = fuller::unfold(under, tune).into_iter().map(|(_, _, n)| n).collect();
+        tracks.push(notes_track(b"Bass and chords", 2, &low));
+    }
     if !played.harmony.is_empty() {
         tracks.push(notes_track(b"Harmony", 1, &played.harmony));
     }
@@ -52,10 +57,12 @@ fn notes_track<'a>(name: &'a [u8], channel: u8, notes: &[Note]) -> Track<'a> {
         now = at;
     };
     send(0, MidiMessage::ProgramChange { program: u7::new(24) });
-    for n in notes {
-        let key = u7::new(n.pitch as u8);
-        send(tick(n.at), MidiMessage::NoteOn { key, vel: u7::new(88) });
-        send(tick(n.end()), MidiMessage::NoteOff { key, vel: u7::new(0) });
+    // Notes may overlap, so everything goes in order of time, and what ends goes before what starts.
+    let mut changes: Vec<(u32, bool, i32)> = notes.iter().flat_map(|n| [(tick(n.at), true, n.pitch), (tick(n.end()), false, n.pitch)]).collect();
+    changes.sort_by_key(|c| (c.0, c.1));
+    for (at, starts, pitch) in changes {
+        let key = u7::new(pitch as u8);
+        send(at, if starts { MidiMessage::NoteOn { key, vel: u7::new(88) } } else { MidiMessage::NoteOff { key, vel: u7::new(0) } });
     }
     track.push(meta(0, MetaMessage::EndOfTrack));
     track
@@ -103,6 +110,33 @@ fn lily_events(events: &[Event], instrument: &Instrument) -> String {
     out
 }
 
+fn lily_under(events: &[UnderEvent], instrument: &Instrument) -> String {
+    let mut out = String::new();
+    let mut bracket = None;
+    for e in events {
+        if e.triplet != bracket {
+            out += if bracket.is_some() { "} " } else { "" };
+            out += if e.triplet.is_some() { "\\tuplet 3/2 { " } else { "" };
+            bracket = e.triplet;
+        }
+        let length = format!("{}{}", e.value, ".".repeat(e.dots.into()));
+        if e.notes.is_empty() {
+            let _ = write!(out, "s{length} ");
+            continue;
+        }
+        let name = |n: &crate::engrave::LowNote| {
+            let s = n.spelled;
+            format!("{}\\{}", lily_pitch(s.letter, s.alter, s.octave - instrument.written_octaves_up), n.place.string + 1)
+        };
+        let names: Vec<String> = e.notes.iter().map(name).collect();
+        let _ = write!(out, "<{}>{length}{} ", names.join(" "), if e.tied { "~" } else { "" });
+    }
+    if bracket.is_some() {
+        out += "} ";
+    }
+    out
+}
+
 pub fn lilypond(tune: &Tune, instrument: &Instrument, bars: &[Bar]) -> String {
     let mode = match tune.key.mode {
         Mode::Major => "major",
@@ -119,7 +153,11 @@ pub fn lilypond(tune: &Tune, instrument: &Instrument, bars: &[Bar]) -> String {
             let line = |(i, b): (usize, &Bar)| {
                 // Four bars to a line makes phrases easy to follow.
                 let end = if (from + i + 1).is_multiple_of(4) { " \\break" } else { "" };
-                format!("    {}|{end}\n", lily_events(&b.events, instrument))
+                let melody = lily_events(&b.events, instrument);
+                if b.under.is_empty() {
+                    return format!("    {melody}|{end}\n");
+                }
+                format!("    << {{ {melody}}} \\\\ {{ {}}} >> |{end}\n", lily_under(&b.under, instrument))
             };
             bars[index + from..index + from + count].iter().enumerate().map(line).collect()
         };
@@ -183,7 +221,7 @@ harmonies = \chordmode {{ {chords}}}
 \score {{
   <<
     \new ChordNames \harmonies
-    \new Staff {{ \clef "{clef}" \override StringNumber.stencil = ##f \music }}
+    \new Staff {{ \clef "{clef}" \override Staff.StringNumber.stencil = ##f \music }}
     \new TabStaff \with {{ stringTunings = \stringTuning <{tuning}> }} {{ \clef moderntab \music }}
   >>
   \layout {{ indent = 0 }}
@@ -233,7 +271,7 @@ mod tests {
     #[test]
     fn midi_holds_every_note_in_playing_order() {
         let tune = small_jig();
-        let bytes = midi(&tune);
+        let bytes = midi(&tune, &[]);
         let file = Smf::parse(&bytes).unwrap();
         let mut now = 0u32;
         let mut heard = Vec::new();

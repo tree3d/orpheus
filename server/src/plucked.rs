@@ -142,7 +142,7 @@ mod tests {
         let bar = to_f64(tune.bar_length()) * 60.0 / tune.tempo;
         let bars = tune.unfold().bars.len();
         let starts: Vec<f64> = (0..=bars).map(|b| b as f64 * bar).collect();
-        let mut sound = render(&tune, mandolin, &places, Stem::Melody, 1.0)[(bar * RATE as f64) as usize..].to_vec();
+        let mut sound = render(&tune, mandolin, &places, &[], Stem::Melody, 1.0)[(bar * RATE as f64) as usize..].to_vec();
         sound.resize(((bars as f64 + 1.0) * bar * RATE as f64) as usize, 0.0);
         assert!(listen(&tune, &starts, &sound, RATE as u32).iter().all(|(_, bowed)| !bowed));
 

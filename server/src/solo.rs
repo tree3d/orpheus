@@ -2,8 +2,13 @@
 //! something that can hold them, so a cello or fiddle comes in, whatever the words ask for. A plucked string can't
 //! hold a note, so its players keep picking the chord underneath. Written that way, the tune comes out plucked.
 //! The tune itself, and everything exported from it, stays as it was.
+//!
+//! YuE2 can only be trusted with one note at a time: chords written into the score mostly go missing, and so does a bass
+//! in the other voice. So the intermediate level is recorded twice, first the melody and then what goes under it, picked
+//! note by note as a line of its own (`accompaniment`). `duet.rs` puts the two together.
 
 use crate::{
+    fuller::{self, Under},
     instrument::Instrument,
     theory::Chord,
     time::{Q, floor_to, q, to_f64, whole},
@@ -20,6 +25,8 @@ const SLOWEST: f64 = 0.5;
 const PATTERN: [usize; 4] = [1, 0, 1, 2];
 
 /// The tune in playing order, as one section, because YuE2 takes a new section as the cue for another instrument.
+///
+/// It stays this full when an accompaniment will be laid under it, too: with more room, a take came out 44% bowed.
 pub fn solo(tune: &Tune, instrument: &Instrument) -> Tune {
     let played = tune.unfold();
     let seconds = |length: Q| to_f64(length) * 60.0 / tune.tempo;
@@ -76,6 +83,55 @@ pub fn solo(tune: &Tune, instrument: &Instrument) -> Tune {
     Tune { sections: vec![one], melody, harmony: vec![], chords: played.chords, ..tune.clone() }
 }
 
+/// What goes under a tune, as one line for one player: the bass on its beat, and then the other notes of the pose one by
+/// one until the next. Written in playing order, like [`solo`].
+pub fn accompaniment(tune: &Tune, under: &[Under]) -> Tune {
+    let played = tune.unfold();
+    let end = tune.bar_length() * whole(played.bars.len() as i64);
+    let seconds = |length: Q| to_f64(length) * 60.0 / tune.tempo;
+    // Together again what is plucked together, in playing order.
+    let mut strums: Vec<(Q, Vec<i32>)> = Vec::new();
+    for (_, _, note) in fuller::unfold(under, tune) {
+        match strums.last_mut() {
+            Some((at, pitches)) if *at == note.at => pitches.push(note.pitch),
+            _ => strums.push((note.at, vec![note.pitch])),
+        }
+    }
+    let step = if seconds(q(1, 2)) >= 0.45 { q(1, 2) } else { whole(1) };
+    let mut line: Vec<Note> = Vec::new();
+    for (i, (from, pitches)) in strums.iter().enumerate() {
+        let until = strums.get(i + 1).map_or(end, |s| s.0);
+        let mut pose = pitches.clone();
+        pose.sort_unstable();
+        pose.dedup();
+        // A single note would be hammered, so its chord lends the ones just above it, where they stay under the tune.
+        let melody = played.melody.iter().rev().find(|(_, n)| n.at <= *from).map_or(i32::MAX, |(_, n)| n.pitch);
+        let chord = played.chords.iter().rev().find(|c| c.at <= *from).and_then(|c| Chord::parse(&c.symbol));
+        if let (1, Some(chord)) = (pose.len(), chord) {
+            let tones = chord.pitch_classes();
+            let bass = pose[0];
+            pose.extend((bass + 3..=bass + 12).filter(|p| tones.contains(&p.rem_euclid(12)) && *p < melody).take(2));
+        }
+        // Up and down again: 0 1 2 1.
+        let turn: Vec<i32> = pose.iter().copied().chain(pose.iter().rev().skip(1).take(pose.len().saturating_sub(2)).copied()).collect();
+        let mut at = *from;
+        for pitch in turn.iter().cycle() {
+            if at >= until {
+                break;
+            }
+            // Falls in with the beat, and leaves no crumb at the end.
+            let to = (floor_to(at, step) + step).min(until);
+            let to = if until - to < step / 2 { until } else { to };
+            // The last bar rings.
+            let to = if at >= end - tune.bar_length() && i + 1 == strums.len() && at > *from { until } else { to };
+            line.push(Note { at, dur: to - at, pitch: *pitch });
+            at = to;
+        }
+    }
+    let one = Section { name: "Tune".into(), bars: played.bars.len(), times: 1, endings: 0 };
+    Tune { sections: vec![one], melody: line, harmony: vec![], chords: played.chords, ..tune.clone() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,6 +159,26 @@ mod tests {
                 assert!(to_f64(longest) * 60.0 / tune.tempo < 1.1, "{longest} is still long at {}", tune.tempo);
                 let lowest = *instrument.strings.iter().min().unwrap();
                 assert!(solo.melody.iter().all(|n| n.pitch >= lowest));
+            }
+        }
+    }
+
+    #[test]
+    fn the_accompaniment_is_one_line_with_every_bass_in_it() {
+        for instrument in instrument::all() {
+            for seed in 0..10 {
+                let key = Key { tonic: "D".into(), mode: Mode::Major };
+                let brief = Brief { style: crate::style::Style::Folk, contrast: 0.5, instrument: Some(instrument.id.clone()), dance: Dance::Jig, key, busy: 0.5, seed };
+                let (tune, _) = fit(&sketch(&brief), instrument);
+                let (_, under) = fuller::arrange(&tune, instrument, crate::fingering::Hand::Free).unwrap();
+                let line = accompaniment(&tune, &under);
+                line.validate().unwrap();
+                assert_eq!(line.length(), tune.bar_length() * whole(tune.unfold().bars.len() as i64));
+                let basses = fuller::unfold(&under, &tune);
+                assert!(basses.iter().filter(|(i, _, n)| under[*i].notes[0].pitch == n.pitch).all(|(_, _, n)| {
+                    line.melody.iter().any(|l| l.at == n.at && l.pitch == n.pitch)
+                }), "a bass went missing");
+                assert!(line.melody.windows(2).all(|w| w[0].end() <= w[1].at));
             }
         }
     }

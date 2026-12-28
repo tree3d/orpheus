@@ -4,8 +4,8 @@ The live state of the build, kept so that anyone can stop it or take it over at 
 
 **Marks:** `[x]` done and checked · `[~]` started, not finished or not checked · `[ ]` not started
 
-**Last updated:** 2026-12-27, sketches with upbeats, written for the range of the instrument
-**Working on now:** a player's quick check, then release 0.2.0
+**Last updated:** 2026-12-28, version 0.2.0: styles, better fingering, and an intermediate level with bass and chords
+**Working on now:** nothing. The intermediate level and its recordings still need a player's verdict, by hand and by ear
 
 ---
 
@@ -80,7 +80,7 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 ## 2. Rust server (`server`)
 
 `cargo run` serves `http://127.0.0.1:5758`. Settings: `ORPHEUS_PORT`, `ORPHEUS_DATA`, `ORPHEUS_WEB`,
-`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 55 tests pass, clippy is clean.
+`ORPHEUS_LILYPOND`, `ORPHEUS_YUE2_PYTHON`, `ORPHEUS_YUE2_MODELS`, `ORPHEUS_YUE2_MEMORY`. 62 tests pass, clippy is clean.
 
 **Core**
 - [x] Tune model: fractions, sections, repeats, endings, validation (`tune.rs`, `time.rs`, `theory.rs`)
@@ -88,6 +88,10 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 - [x] Fingering search, with a "stay in first position" option (`fingering.rs`). It weighs what each finger does, at the
       speed of the tune. Which frets a finger reaches, and with what strain, is in each instrument's file. A player found
       the first version sliding the little finger: on octave mandolin, one note in 14 of real tunes did. Now none do
+- [x] Intermediate level: a bass and easy chords under any tune that has chords (`fuller.rs`), for each instrument. It
+      looks for one hand pose for as long as possible, prefers open strings, and never asks for more than three pressed
+      fingers. The score, tab, sound, MIDI and PDF all have it, and it keeps its own practice progress
+- [ ] The same **judged by a player**, above all on guitar, mandolin and ukulele
 - [x] Chord shapes worked out per tuning (`instrument.rs`)
 - [x] Engraving data: note values, ties, triplets, spelling (`engrave.rs`)
 
@@ -121,6 +125,9 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
   the recording onto the practice clock without changing its pitch (`stretch.rs`). It is served as the backing stem, so
   the player needed nothing new. The check goes by the weakest four bars, and a band that loses the beat is tried again.
   Bands with a good check landed within 10 ms of the click at full tempo and 25 ms at 60%, measured separately
+- [x] Recordings of the intermediate level: the melody and what goes under it are two takes, put together bar by bar
+  (`solo.rs`, `duet.rs`). See "Learned about chords and YuE2"
+- [ ] The same judged **by ear**
 - [x] Plucked recordings: a solo version of the score for YuE2 (`solo.rs`), a check that finds a bow and when it
   comes in (`plucked.rs`), and playing on again from just before it (`takes.rs`). See "Learned about getting a plucked
   sound". Judged by measurement; more ears are welcome
@@ -135,7 +142,7 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 ## 3. Web app (`web`)
 
 `npm run dev` serves `http://127.0.0.1:5757` and passes `/api` on to the Rust server, which must be running too.
-`npm run build` makes the version the Rust server hands out. 13 unit tests pass, types are clean.
+`npm run build` makes the version the Rust server hands out. 14 unit tests pass, types are clean.
 Everything marked `[x]` was tried in headless Edge against the release build, with no console errors.
 
 - [x] Type and colour system (`assets/main.css`), API client (`utils/api.ts`), shared types (`utils/types.ts`)
@@ -179,10 +186,9 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 
 - [ ] More styles: a file of rules in `styles/`, a few lines in `style.rs` and one in `compose.vue`
 - [ ] Pieces by great composers in the library, for playing
-- [ ] Notes sounding together (double stops) in the melody
 - [ ] A warning when a tune has notes too fast to play
 - [ ] Exercises written around what the player keeps missing
-- [ ] The same tune at several difficulty levels side by side. "Simplify" makes one easier version today
+- [ ] A hard level. It would build on `fuller.rs`
 - [ ] Fold repeated bars in YuE2 drafts, which come out long and written in full
 - [ ] Show the harmony line in the tile view, not only play it
 - [ ] Pickup bars when reading ABC. They are padded with a rest to a whole bar today, and repeated with it
@@ -261,6 +267,30 @@ Recordings kept coming out like a cello. About 170 takes, most of them short, wi
   before the change is better than starting over.
 - **Telling them apart:** overtones of plucked notes fade by 25 to 45 dB a second, bowed ones by under 5. The limit is 14.
   Steady soft strings behind clear plucking can pass.
+
+## Learned about chords and YuE2
+
+YuE2 plays one written line faithfully, and not much more. In 48 short takes of three pieces of eight bars, the share of
+written notes that could be found in the sound was:
+
+| How the bass and chords were asked for | Bass | Melody |
+|---|---|---|
+| Not at all | 0.16 | 0.82 |
+| In words ("with a bass line and chords") | 0.17 | 0.78 |
+| As chords in the score, `[A,Ec]` | 0.20 | 0.57 |
+| As a second voice | 0.19 | 0.74 |
+| Rolled into the one line, from the bass up | 0.32 | 0.63 |
+| **As a line of its own, in a second take** | **0.48 to 0.59** | |
+
+This is a rough measure. Wrong notes, as a control, score 0.29 to 0.46 in the first five rows and 0.12 to 0.38 in the last,
+so only the last row has more bass than chance. The octave mandolin did best there (0.50 to 0.75), the guitar worst
+(0.31 to 0.38).
+
+In whole recordings by Orpheus, seven of seven had the second take laid under every bar, mostly in 45 to 125 seconds. YuE2
+sometimes plays the melody an octave higher than written, and makes the lowest octave of a guitar thin.
+
+The synth, which plays every note, scores 0.44 to 0.92 for the bass on this strict test. A line picked in quarter notes
+came out steadier and more plucked than one with a note only where the bass is.
 
 ## Learned about running YuE2 on Windows
 

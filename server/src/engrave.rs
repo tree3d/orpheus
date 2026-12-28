@@ -5,6 +5,7 @@ use serde::Serialize;
 
 use crate::{
     fingering::Fingered,
+    fuller::Under,
     instrument::Instrument,
     theory::Spelled,
     time::{Q, floor_to, q, whole},
@@ -21,6 +22,8 @@ pub struct Bar {
     /// 1 or 2 when the bar belongs to an ending.
     pub ending: Option<u8>,
     pub events: Vec<Event>,
+    /// The lower voice, if there is one in this bar.
+    pub under: Vec<UnderEvent>,
     pub chords: Vec<BarChord>,
 }
 
@@ -44,6 +47,27 @@ pub struct Event {
     pub triplet: Option<u16>,
     /// `None` is a rest.
     pub note: Option<EngravedNote>,
+}
+
+/// Notes under the melody that are plucked together, or a rest if there are none.
+#[derive(Debug, Serialize)]
+pub struct UnderEvent {
+    #[serde(with = "crate::time")]
+    pub at: Q,
+    pub value: u8,
+    pub dots: u8,
+    pub triplet: Option<u16>,
+    /// Lowest first.
+    pub notes: Vec<LowNote>,
+    pub tied: bool,
+    /// Index into what goes under the tune.
+    pub index: Option<usize>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LowNote {
+    pub spelled: Spelled,
+    pub place: Fingered,
 }
 
 #[derive(Debug, Serialize)]
@@ -128,7 +152,7 @@ fn triplet_windows(pieces: &[(Q, Q)], bar: Q) -> Vec<(Q, Q)> {
     windows
 }
 
-pub fn engrave(tune: &Tune, instrument: &Instrument, places: &[Fingered]) -> Vec<Bar> {
+pub fn engrave(tune: &Tune, instrument: &Instrument, places: &[Fingered], under: &[Under]) -> Vec<Bar> {
     let length = tune.bar_length();
     let (beat, compound) = (tune.beat(), tune.is_compound());
     let mut bars = Vec::with_capacity(tune.bar_count());
@@ -148,6 +172,7 @@ pub fn engrave(tune: &Tune, instrument: &Instrument, places: &[Fingered]) -> Vec
                 repeat_end: repeats && in_section + 1 == section.bars - section.endings,
                 ending,
                 events: bar_events(tune, instrument, places, start, beat, compound),
+                under: bar_under(tune, instrument, under, start, beat, compound),
                 chords: chords.map(|c| BarChord { at: crate::time::to_f64(c.at - start), symbol: c.symbol.clone() }).collect(),
             });
         }
@@ -159,12 +184,65 @@ fn bar_events(tune: &Tune, instrument: &Instrument, places: &[Fingered], start: 
     let length = tune.bar_length();
     let end = start + length;
 
-    // Cover the whole bar with notes and rests.
+    let first = tune.melody.partition_point(|n| n.end() <= start);
+    let inside = tune.melody.iter().enumerate().skip(first).take_while(|(_, n)| n.at < end);
+    let spans = inside.map(|(i, n)| (n.at.max(start) - start, n.end().min(end) - start, i));
+    values(spans, length, beat, compound)
+        .into_iter()
+        .map(|Value { at, dur, value, dots, triplet, item }| {
+            let note = item.map(|index| {
+                let n = &tune.melody[index];
+                EngravedNote {
+                    index,
+                    spelled: tune.key.spell(n.pitch + 12 * instrument.written_octaves_up),
+                    tied: start + at + dur < n.end(),
+                    place: places[index],
+                }
+            });
+            Event { at, dur, value, dots, triplet, note }
+        })
+        .collect()
+}
+
+fn bar_under(tune: &Tune, instrument: &Instrument, under: &[Under], start: Q, beat: Q, compound: bool) -> Vec<UnderEvent> {
+    let length = tune.bar_length();
+    // These never cross a bar line.
+    let inside = || under.iter().enumerate().filter(|(_, u)| u.at >= start && u.at < start + length);
+    if inside().next().is_none() {
+        return vec![];
+    }
+    values(inside().map(|(i, u)| (u.at - start, u.at + u.dur - start, i)), length, beat, compound)
+        .into_iter()
+        .map(|Value { at, dur, value, dots, triplet, item }| UnderEvent {
+            at,
+            value,
+            dots,
+            triplet,
+            tied: item.is_some_and(|i| start + at + dur < under[i].at + under[i].dur),
+            notes: item.map_or(vec![], |i| {
+                let written = |pitch: i32| tune.key.spell(pitch + 12 * instrument.written_octaves_up);
+                under[i].notes.iter().map(|n| LowNote { spelled: written(n.pitch), place: n.place }).collect()
+            }),
+            index: item,
+        })
+        .collect()
+}
+
+/// One symbol on the page: a note or a rest.
+struct Value {
+    at: Q,
+    dur: Q,
+    value: u8,
+    dots: u8,
+    triplet: Option<u16>,
+    item: Option<usize>,
+}
+
+/// Covers a whole bar with notes and rests, each as long as one symbol can show.
+fn values(notes: impl Iterator<Item = (Q, Q, usize)>, length: Q, beat: Q, compound: bool) -> Vec<Value> {
     let mut pieces: Vec<(Q, Q, Option<usize>)> = Vec::new();
     let mut cursor = whole(0);
-    let first = tune.melody.partition_point(|n| n.end() <= start);
-    for (i, n) in tune.melody.iter().enumerate().skip(first).take_while(|(_, n)| n.at < end) {
-        let (from, to) = (n.at.max(start) - start, n.end().min(end) - start);
+    for (from, to, i) in notes {
         if from > cursor {
             pieces.push((cursor, from, None));
         }
@@ -177,7 +255,7 @@ fn bar_events(tune: &Tune, instrument: &Instrument, places: &[Fingered], start: 
 
     let spans: Vec<(Q, Q)> = pieces.iter().map(|(from, to, _)| (*from, *to)).collect();
     let windows = triplet_windows(&spans, length);
-    let mut events = Vec::new();
+    let mut out = Vec::new();
     for &(from, to, note) in &pieces {
         let mut at = from;
         while at < to {
@@ -201,21 +279,12 @@ fn bar_events(tune: &Tune, instrument: &Instrument, places: &[Fingered], start: 
             };
             for (at, dur, written) in parts {
                 let (value, dots) = symbol(written).unwrap_or((32, 0));
-                let engraved = note.map(|index| {
-                    let n = &tune.melody[index];
-                    EngravedNote {
-                        index,
-                        spelled: tune.key.spell(n.pitch + 12 * instrument.written_octaves_up),
-                        tied: start + at + dur < n.end(),
-                        place: places[index],
-                    }
-                });
-                events.push(Event { at, dur, value, dots, triplet: window.map(|w| w as u16), note: engraved });
+                out.push(Value { at, dur, value, dots, triplet: window.map(|w| w as u16), item: note });
             }
             at = stop;
         }
     }
-    events
+    out
 }
 
 #[cfg(test)]
@@ -237,7 +306,7 @@ mod tests {
         tune.validate().unwrap();
         let guitar = find("classical-guitar").unwrap();
         let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch).collect();
-        let bars = engrave(&tune, guitar, &finger(&pitches, guitar, Hand::Free).unwrap());
+        let bars = engrave(&tune, guitar, &finger(&pitches, guitar, Hand::Free).unwrap(), &[]);
         for bar in &bars {
             assert_eq!(bar.events.iter().map(|e| e.dur).sum::<Q>(), tune.bar_length(), "every bar must add up");
         }

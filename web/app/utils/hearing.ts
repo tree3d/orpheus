@@ -52,6 +52,8 @@ export class Listener {
     private readonly notes: PlayedNote[],
     private readonly hertzPerBin: number,
     private readonly slack: { early: number; late: number },
+    /** Other notes that ring along: the chords under the melody. They are never asked for. */
+    private readonly along: PlayedNote[] = [],
   ) {}
 
   hear({ at, spectrum }: Moment): PlayedNote[] {
@@ -60,6 +62,7 @@ export class Listener {
       if (note.at - this.slack.early > at) break
       if (this.heard.has(note) || at > note.at + note.dur + this.slack.late) continue
       const ringing = this.notes.slice(Math.max(0, i - 2), i).map((n) => n.pitch)
+      for (const n of this.along) if (n.at <= at + this.slack.early && at < n.at + n.dur + this.slack.late) ringing.push(n.pitch)
       if (!hears(spectrum, this.hertzPerBin, note.pitch, ringing.filter((p) => p !== note.pitch))) continue
       const times = (this.sightings.get(note) ?? 0) + 1
       this.sightings.set(note, times)

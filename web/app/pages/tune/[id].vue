@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { Progress, Tune } from '~/utils/types'
+import type { Level, Progress, Tune } from '~/utils/types'
 import { api, messageOf } from '~/utils/api'
 import { barCount } from '~/utils/time'
-import { felt, keyName, originName, plural, tuning, tuningNote } from '~/utils/words'
+import { felt, keyName, originName, playerOf, plural, tuning, tuningNote } from '~/utils/words'
 
 const TABS = [
   { id: 'practice', name: 'Practice' },
@@ -18,6 +18,9 @@ const extras = useExtras()
 const tune = shallowRef<Tune | null>(null)
 const progress = shallowRef<Progress | null>(null)
 const trouble = ref('')
+const wanted = useLocalStorage<Level>('orpheus-level', 'basic')
+// Chords are what the intermediate level is made from.
+const level = computed({ get: () => (tune.value?.chords.length ? wanted.value : 'basic'), set: (l) => (wanted.value = l) })
 
 const tab = computed({
   get: () => TABS.find((t) => t.id === route.query.view)?.id ?? 'practice',
@@ -37,11 +40,12 @@ onMounted(async () => {
 
 async function loadProgress() {
   if (!instrument.value) return
-  const on = instrument.value.id
+  const who = () => playerOf(instrument.value!, level.value)
+  const on = who()
   const found = await api.progress(id, on).catch(() => null)
-  if (on === instrument.value.id) progress.value = found
+  if (on === who()) progress.value = found
 }
-watch([instrument, tune], loadProgress)
+watch([instrument, tune, level], loadProgress)
 
 const laid = computed(() => Object.values(progress.value?.best ?? {}).filter((p) => p >= 100).length)
 useHead({ title: () => (tune.value ? `${tune.value.title}, Orpheus` : 'Orpheus') })
@@ -79,9 +83,9 @@ useHead({ title: () => (tune.value ? `${tune.value.title}, Orpheus` : 'Orpheus')
       </div>
       <h1 class="print-title">{{ tune.title }}</h1>
 
-      <PracticeRoom v-if="tab === 'practice'" :tune="tune" :instrument="instrument" :progress="progress" :extras="extras" @progress="progress = $event" />
+      <PracticeRoom v-if="tab === 'practice'" v-model:level="level" :tune="tune" :instrument="instrument" :progress="progress" :extras="extras" @progress="progress = $event" />
       <TuneWorkshop v-else-if="tab === 'workshop'" :tune="tune" :instrument="instrument" :has-progress="!!progress?.passes" @saved="tune = $event" @removed="router.push('/')" />
-      <TuneRecordings v-else :tune="tune" :instrument="instrument" :instruments="instruments" :extras="extras" />
+      <TuneRecordings v-else v-model:level="level" :tune="tune" :instrument="instrument" :instruments="instruments" :extras="extras" />
     </template>
   </main>
 </template>

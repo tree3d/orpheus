@@ -23,7 +23,7 @@ pub enum Hand {
     Home,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 pub struct Fingered {
     /// 0 is string 1, the first in the instrument's list.
     pub string: usize,
@@ -35,10 +35,10 @@ pub struct Fingered {
 }
 
 /// One way to play a note, and the cheapest route to it.
-struct Way {
-    place: Fingered,
+pub struct Way {
+    pub place: Fingered,
     /// What it costs by itself.
-    here: f64,
+    pub here: f64,
     cost: f64,
     from: usize,
 }
@@ -62,7 +62,7 @@ pub fn finger(pitches: &[i32], instrument: &Instrument, hand: Hand) -> Option<Ve
 }
 
 /// Every way to play a pitch. An open string leaves the hand free to be anywhere.
-fn ways(pitch: i32, instrument: &Instrument, hand: Hand) -> Vec<Way> {
+pub fn ways(pitch: i32, instrument: &Instrument, hand: Hand) -> Vec<Way> {
     let mut all = Vec::new();
     for (string, open) in instrument.strings.iter().enumerate() {
         let fret = pitch - open;
@@ -90,7 +90,7 @@ fn ways(pitch: i32, instrument: &Instrument, hand: Hand) -> Vec<Way> {
 }
 
 /// The effort of getting from one note to the next, at the speed of a quick eighth.
-fn effort(a: &Fingered, b: &Fingered) -> f64 {
+pub fn effort(a: &Fingered, b: &Fingered) -> f64 {
     let moved = f64::from((a.position - b.position).abs());
     let skipped = a.string.abs_diff(b.string).saturating_sub(1) as f64;
     let shift = if moved > 0.0 { 0.5 + 0.4 * moved } else { 0.0 };
@@ -122,6 +122,11 @@ fn effort(a: &Fingered, b: &Fingered) -> f64 {
     }
 }
 
+/// The less time there is for a change, the harder it gets.
+pub fn haste(seconds: f64) -> f64 {
+    (QUICK / seconds.max(0.01)).clamp(0.45, 1.6)
+}
+
 fn walk(notes: &[(i32, f64)], instrument: &Instrument, hand: Hand) -> Option<Vec<Fingered>> {
     let mut table: Vec<Vec<Way>> = Vec::with_capacity(notes.len());
     for (i, (pitch, _)) in notes.iter().enumerate() {
@@ -130,7 +135,7 @@ fn walk(notes: &[(i32, f64)], instrument: &Instrument, hand: Hand) -> Option<Vec
             return None;
         }
         // The less time the note before leaves, the harder the change.
-        let haste = if i > 0 { (QUICK / notes[i - 1].1.max(0.01)).clamp(0.45, 1.6) } else { 1.0 };
+        let haste = if i > 0 { haste(notes[i - 1].1) } else { 1.0 };
         for way in &mut row {
             let Some(before) = table.last() else {
                 way.cost = way.here;

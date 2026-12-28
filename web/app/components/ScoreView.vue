@@ -31,8 +31,9 @@ const TOP = 34
 const drawn = shallowRef<DrawnBar[]>([])
 const failure = ref('')
 const rows = computed(() => rowsOf(props.room.bars, perRow.value))
-const tabTop = 84
-const rowHeight = computed(() => tabTop + TOP + 40 + props.instrument.strings.length * 13)
+// A second voice hangs its stems below the staff.
+const tabTop = computed(() => (props.room.under.length ? 126 : 84))
+const rowHeight = computed(() => tabTop.value + TOP + 40 + props.instrument.strings.length * 13)
 
 const LENGTHS: Record<number, string> = { 1: 'w', 2: 'h', 4: 'q', 8: '8', 16: '16', 32: '32' }
 /** The major key with each signature, from seven flats to seven sharps. */
@@ -57,7 +58,7 @@ function drawRow(vf: typeof Vex, host: HTMLElement, row: number, out: DrawnBar[]
     const first = column === 0
     const barWidth = share + (first ? lead : 0)
     const stave = new vf.Stave(x, TOP - 12, barWidth)
-    const tab = new vf.TabStave(x, tabTop + 6, barWidth, { numLines: props.instrument.strings.length })
+    const tab = new vf.TabStave(x, tabTop.value + 6, barWidth, { numLines: props.instrument.strings.length })
     if (first) {
       stave.addClef('treble', 'default', props.room.bars.length && writtenUp.value ? '8vb' : undefined).addKeySignature(key)
       if (row === 0) stave.addTimeSignature(tune.metre.join('/'))
@@ -72,6 +73,7 @@ function drawRow(vf: typeof Vex, host: HTMLElement, row: number, out: DrawnBar[]
       stave.setVoltaType(previous && next ? kind.MID : previous ? kind.END : next ? kind.BEGIN : kind.BEGIN_END, `${bar.ending}.`, 15)
     }
 
+    const twoVoices = bar.under.length > 0
     const notes = bar.events.map((event) => {
       const duration = LENGTHS[event.value]! + 'd'.repeat(event.dots)
       if (!event.note) {
@@ -81,7 +83,7 @@ function drawRow(vf: typeof Vex, host: HTMLElement, row: number, out: DrawnBar[]
       }
       const { letter, alter, octave } = event.note.spelled
       const accidental = alter < 0 ? 'b'.repeat(-alter) : '#'.repeat(alter)
-      const note = new vf.StaveNote({ keys: [`${letter.toLowerCase()}${accidental}/${octave}`], duration, autoStem: true })
+      const note = new vf.StaveNote({ keys: [`${letter.toLowerCase()}${accidental}/${octave}`], duration, ...(twoVoices ? { stemDirection: vf.Stem.UP } : { autoStem: true }) })
       if (event.dots) vf.Dot.buildAndAttach([note])
       return note
     })
@@ -97,24 +99,43 @@ function drawRow(vf: typeof Vex, host: HTMLElement, row: number, out: DrawnBar[]
       new vf.Tuplet(inside(frets), { numNotes: 3, notesOccupied: 2 })
       return new vf.Tuplet(inside(notes), { numNotes: 3, notesOccupied: 2 })
     })
+    const lowNotes = bar.under.map((event) => {
+      const duration = LENGTHS[event.value]! + 'd'.repeat(event.dots)
+      if (!event.notes.length) return new vf.GhostNote({ duration })
+      const keys = event.notes.map(({ spelled: { letter, alter, octave } }) => `${letter.toLowerCase()}${alter < 0 ? 'b'.repeat(-alter) : '#'.repeat(alter)}/${octave}`)
+      const note = new vf.StaveNote({ keys, duration, stemDirection: vf.Stem.DOWN })
+      if (event.dots) vf.Dot.buildAndAttach([note], { all: true })
+      return note
+    })
+    const lowFrets = bar.under.map((event) => {
+      const duration = LENGTHS[event.value]! + 'd'.repeat(event.dots)
+      if (!event.notes.length) return new vf.GhostNote({ duration })
+      return new vf.TabNote({ positions: event.notes.map(({ place }) => ({ str: place.string + 1, fret: place.fret })), duration })
+    })
+    for (const id of new Set(bar.under.map((e) => e.triplet).filter((t) => t !== null))) {
+      for (const voice of [lowNotes, lowFrets]) new vf.Tuplet(voice.filter((_, i) => bar.under[i]!.triplet === id), { numNotes: 3, notesOccupied: 2 })
+    }
     const time = { numBeats: tune.metre[0], beatValue: tune.metre[1] }
     const upper = new vf.Voice(time).setMode(vf.Voice.Mode.SOFT).addTickables(notes)
     const lower = new vf.Voice(time).setMode(vf.Voice.Mode.SOFT).addTickables(frets)
-    vf.Accidental.applyAccidentals([upper], key)
+    const lows = twoVoices ? [lowNotes, lowFrets].map((v) => new vf.Voice(time).setMode(vf.Voice.Mode.SOFT).addTickables(v)) : []
+    vf.Accidental.applyAccidentals([upper, ...lows.slice(0, 1)], key)
     const compound = tune.metre[1] === 8 && tune.metre[0] % 3 === 0
-    const beams = vf.Beam.generateBeams(notes, { groups: [compound ? new vf.Fraction(3, 8) : new vf.Fraction(1, 4)] })
+    const beams = vf.Beam.generateBeams(notes, { groups: [compound ? new vf.Fraction(3, 8) : new vf.Fraction(1, 4)], ...(twoVoices ? { stemDirection: vf.Stem.UP } : {}) })
 
     const start = Math.max(stave.getNoteStartX(), tab.getNoteStartX())
     stave.setNoteStartX(start)
     tab.setNoteStartX(start)
     new vf.Formatter()
-      .joinVoices([upper])
-      .joinVoices([lower])
-      .format([upper, lower], x + barWidth - start - 14)
+      .joinVoices([upper, ...lows.slice(0, 1)])
+      .joinVoices([lower, ...lows.slice(1)])
+      .format([upper, lower, ...lows], x + barWidth - start - 14)
     stave.setContext(ctx).draw()
     tab.setContext(ctx).draw()
     upper.draw(ctx, stave)
     lower.draw(ctx, tab)
+    lows[0]?.draw(ctx, stave)
+    lows[1]?.draw(ctx, tab)
     beams.forEach((b) => b.setContext(ctx).draw())
     brackets.forEach((b) => b.setContext(ctx).draw())
 

@@ -46,10 +46,34 @@ const tiles = computed(() =>
   }),
 )
 
+/** The bass and chords: narrower tiles, as long as the finger stays down or the string may ring. */
+const low = computed(() => {
+  const length = props.room.playing.bar_length
+  const bars = props.room.bars.map(() => [] as { index: number; held: boolean; fret: number; finger: number; style: Record<string, string | number> }[])
+  props.room.under.forEach((under, index) => {
+    for (const { place, rings } of under.notes) {
+      const from = toNumber(under.at)
+      const to = from + toNumber(rings)
+      for (let bar = Math.floor(from / length + 1e-6); bar < bars.length && bar * length < to - 1e-6; bar++) {
+        const start = Math.max(from, bar * length)
+        const share = 100 / length
+        bars[bar]!.push({
+          index,
+          held: start > from,
+          fret: place.fret,
+          finger: place.finger,
+          style: { left: `${(start - bar * length) * share}%`, width: `calc(${(Math.min(to, (bar + 1) * length) - start) * share}% - 3px)`, '--string': place.string },
+        })
+      }
+    }
+  })
+  return bars
+})
+
 const inPicked = (bar: number) => !!props.picked && bar >= props.picked.from && bar <= props.picked.to
 
 let lit: Element[] = []
-let litNote = -1
+let litNote = ''
 let lastRow: Element | null = null
 
 useEveryFrame(() => {
@@ -57,11 +81,13 @@ useEveryFrame(() => {
   const mark = cursor.value
   if (!mark || !floor.value) return
   mark.hidden = at === null
-  const { bar_length, bars, notes } = props.room.playing
-  const note = at === null ? -1 : (notes.findLast((n) => n.at <= at + 1e-6 && at < n.at + n.dur)?.index ?? -1)
+  const { bar_length, bars, notes, under } = props.room.playing
+  const sounding = (all: typeof notes) => (at === null ? -1 : (all.findLast((n) => n.at <= at + 1e-6 && at < n.at + n.dur)?.index ?? -1))
+  const [melody, chord] = [sounding(notes), sounding(under)]
+  const note = `${melody} ${chord}`
   if (note !== litNote) {
     lit.forEach((e) => e.classList.remove('lit'))
-    lit = note < 0 ? [] : [...floor.value.querySelectorAll(`[data-note="${note}"]`)]
+    lit = [...floor.value.querySelectorAll(`[data-note="${melody}"], [data-under="${chord}"]`)]
     lit.forEach((e) => e.classList.add('lit'))
     litNote = note
   }
@@ -121,6 +147,15 @@ function sectionOf(row: number[]) {
             >
           </div>
           <div class="lanes">
+            <span
+              v-for="(tile, i) in low[bar]"
+              :key="`low ${i}`"
+              class="tile low"
+              :class="[`finger-${tile.finger}`, { held: tile.held }]"
+              :style="tile.style"
+              :data-under="tile.index"
+              >{{ tile.held ? '' : tile.fret }}</span
+            >
             <span
               v-for="(tile, i) in tiles[bar]"
               :key="i"
@@ -281,6 +316,19 @@ function sectionOf(row: number[]) {
 
 .tile:nth-child(even) {
   clip-path: polygon(2px 0, 100% 5%, 98% 100%, 0 96%);
+}
+
+/* Bass and chords lie lower than the melody, so that it stays the thing to follow. */
+.tile.low {
+  top: calc(var(--string) * var(--lane) + 7px);
+  height: calc(var(--lane) - 14px);
+  font-size: 0.86rem;
+  line-height: calc(var(--lane) - 14px);
+  opacity: 0.82;
+}
+
+.tile.low.held {
+  opacity: 0.45;
 }
 
 .finger-1 {

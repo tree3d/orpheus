@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { Extras, Instrument, Room, Take, Tune } from '~/utils/types'
+import type { Extras, Instrument, Level, Room, Take, Tune } from '~/utils/types'
 import { api, messageOf } from '~/utils/api'
 import { clock } from '~/utils/time'
 
 const props = defineProps<{ tune: Tune; instrument: Instrument; instruments: Instrument[]; extras: Extras | null }>()
 
+const level = defineModel<Level>('level', { required: true })
 const takes = ref<Take[]>([])
 const mood = ref('')
 const trouble = ref('')
@@ -44,7 +45,7 @@ async function record() {
   asking.value = true
   trouble.value = ''
   try {
-    await api.record(props.tune.id, { instrument: props.instrument.id, mood: mood.value, seed: Math.floor(Math.random() * 1e6) })
+    await api.record(props.tune.id, { instrument: props.instrument.id, mood: mood.value, level: level.value, seed: Math.floor(Math.random() * 1e6) })
     now.value = Date.now()
     await refresh()
   } catch (e) {
@@ -61,7 +62,7 @@ async function listen(take: Take) {
     return
   }
   try {
-    open.value = { take, room: await api.room({ tune: take.tune, instrument: take.instrument, hand: 'free' }) }
+    open.value = { take, room: await api.room({ tune: take.tune, instrument: take.instrument, hand: 'free', level: take.level }) }
     await nextTick()
     await sound.value?.play()
   } catch (e) {
@@ -112,6 +113,19 @@ function jump(bar: number) {
         </p>
       </div>
       <form v-if="extras?.yue2.ready" @submit.prevent="record">
+        <div class="choices" role="group" aria-label="Level">
+          <button class="choice" type="button" :aria-pressed="level === 'basic'" @click="level = 'basic'">Basic</button>
+          <button
+            class="choice"
+            type="button"
+            :aria-pressed="level === 'intermediate'"
+            :disabled="!tune.chords.length"
+            title="With bass and chords. They are recorded as a second take and laid under the melody, so it takes about twice as long."
+            @click="level = 'intermediate'"
+          >
+            Intermediate
+          </button>
+        </div>
         <label class="field">
           <span>Mood, if you like</span>
           <input v-model="mood" type="text" maxlength="300" placeholder="warm and lilting" />
@@ -132,7 +146,7 @@ function jump(bar: number) {
           @click="listen(take)"
         />
         <div class="about">
-          <h3>{{ nameOf(take.instrument) }}, take {{ take.seed }}</h3>
+          <h3>{{ nameOf(take.instrument) }}{{ take.level === 'intermediate' ? ' with bass and chords' : '' }}, take {{ take.seed }}</h3>
           <p v-if="take.status.state === 'recording'" role="status">Recording… {{ clock((now - take.created) / 1000) }} so far. There is no way to tell how far along it is.</p>
           <p v-else-if="take.status.state === 'failed'">{{ take.status.reason }}</p>
           <ul v-else class="checks">

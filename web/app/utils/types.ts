@@ -3,6 +3,8 @@
 export type Fraction = string
 export type Mode = 'major' | 'minor' | 'dorian' | 'mixolydian'
 export type Hand = 'free' | 'home'
+/** The melody alone, or with a bass and easy chords under it. */
+export type Level = 'basic' | 'intermediate'
 export type StemName = 'melody' | 'harmony' | 'backing' | 'click'
 
 export interface Key {
@@ -92,6 +94,24 @@ export interface EngravedEvent {
   } | null
 }
 
+export interface LowEvent {
+  at: Fraction
+  value: number
+  dots: number
+  triplet: number | null
+  /** Lowest first. Empty for a rest. */
+  notes: { spelled: { letter: string; alter: number; octave: number }; place: Place }[]
+  tied: boolean
+  index: number | null
+}
+
+/** Notes plucked together under the melody. */
+export interface Under {
+  at: Fraction
+  dur: Fraction
+  notes: { pitch: number; place: Place; rings: Fraction }[]
+}
+
 export interface EngravedBar {
   section: number
   first_in_section: boolean
@@ -99,6 +119,8 @@ export interface EngravedBar {
   repeat_end: boolean
   ending: 1 | 2 | null
   events: EngravedEvent[]
+  /** The lower voice. */
+  under: LowEvent[]
   chords: { at: number; symbol: string }[]
 }
 
@@ -113,9 +135,10 @@ export interface Room {
   tune: Tune
   fit: { semitones: number; folded: number }
   places: Place[]
+  under: Under[]
   bars: EngravedBar[]
   shapes: Record<string, (number | null)[]>
-  playing: { bar_length: number; beat: number; bars: number[]; notes: PlayedNote[] }
+  playing: { bar_length: number; beat: number; bars: number[]; notes: PlayedNote[]; under: PlayedNote[] }
   hard_bars: { bar: number; reason: string }[]
 }
 
@@ -129,6 +152,7 @@ export interface Take {
   seed: number
   /** Set when this is a background to practise over instead of the tune itself. */
   background: Band | null
+  level: Level
   mood: string
   tune: Tune
   created: number

@@ -70,6 +70,17 @@ describe('hearing', () => {
     expect(listener.isClean).toBe(true)
   })
 
+  it('hears the melody over the chords that go with it', () => {
+    // A neighbour of the melody rings all the way through, as an open string does.
+    const sound = new Float32Array(RATE * 5)
+    tune.forEach((n, i) => pluck(sound, n.pitch, 0.3 + i * 0.5))
+    const chords = [0, 4].flatMap((at) => [45, 62].map((pitch) => ({ index: 0, at, dur: 4, pitch })))
+    chords.forEach((n) => pluck(sound, n.pitch, 0.3 + n.at * 0.5, 0.7))
+    const listener = new Listener(tune, PER_BIN, { early: 0.2, late: 0.4 }, chords)
+    for (let t = 0.3; t < 4.6; t += 0.04) listener.hear({ at: (t - 0.3) / 0.5, spectrum: spectrum(sound, t) })
+    expect(listener.isClean).toBe(true)
+  })
+
   it('names the notes that were left out or wrong', () => {
     const listener = perform([57, 60, null, 65, 64, 62, 59, 57])
     expect(listener.missed().map((n) => n.index)).toEqual([2, 5])

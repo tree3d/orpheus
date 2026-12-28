@@ -185,7 +185,7 @@ mod tests {
         let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch).collect();
         let places = finger(&pitches, guitar, Hand::Free).unwrap();
         // Played 4% fast, after the one bar of lead-in every stem has.
-        let sound = render(&tune, guitar, &places, Stem::Melody, 1.04);
+        let sound = render(&tune, guitar, &places, &[], Stem::Melody, 1.04);
         let bar = 4.0 * 60.0 / tune.tempo / 1.04;
         let sound = &sound[(bar * RATE as f64) as usize..];
 

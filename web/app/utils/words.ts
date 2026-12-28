@@ -1,4 +1,4 @@
-import type { Instrument, Key, ListedTune, Tune } from './types'
+import type { Instrument, Key, Level, ListedTune, Tune } from './types'
 
 export const BEASTS = ['hare', 'fox', 'heron', 'stag', 'owl', 'tortoise', 'wolf', 'dolphin', 'lynx', 'hedgehog']
 
@@ -52,6 +52,9 @@ export function originName(tune: Tune): string {
       return 'Yours'
   }
 }
+
+/** What progress is kept for: an instrument, or its intermediate level by itself. */
+export const playerOf = (instrument: Instrument, level: Level) => (level === 'intermediate' ? `${instrument.id}-intermediate` : instrument.id)
 
 export function laidBars(tune: ListedTune): number {
   return Object.values(tune.progress.best).filter((pace) => pace >= 100).length

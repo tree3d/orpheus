@@ -6,6 +6,7 @@
   "max_fret": 14,
   "reach": [[1, 0, 0], [1, 1, 0], [2, 1, 0.4], [2, 2, 0], [2, 3, 0], [3, 3, 0.3], [3, 4, 0], [3, 5, 0], [4, 5, 0.15], [4, 6, 0], [4, 7, 0.4]],
   "first_position": 1,
+  "pick": true,
   "written_octaves_up": 0,
   "voice": { "ring": 2.6, "damping": 0.28, "brightness": 0.85, "pick_position": 0.12, "double_course": true, "body": [[220, 4.0, 2.5], [600, 3.0, 1.5], [3400, 4.0, 1.0]] },
   "sounds_like": "solo mandolin, unaccompanied, plucked steel strings, fingerpicked arpeggios, crisp pick attack, natural string decay, mandolin only"

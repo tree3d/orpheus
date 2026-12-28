@@ -5,6 +5,7 @@ use serde::Deserialize;
 
 use crate::{
     fingering::Fingered,
+    fuller::{self, Under},
     instrument::{self, Instrument},
     sketch::Rng,
     synth::{self, Pluck, RATE, frequency},
@@ -26,7 +27,7 @@ pub enum Stem {
 const TAIL: f64 = 1.5;
 
 /// One stem. Every stem opens with one bar of lead-in, which only the click fills.
-pub fn render(tune: &Tune, instrument: &Instrument, places: &[Fingered], stem: Stem, pace: f64) -> Vec<f32> {
+pub fn render(tune: &Tune, instrument: &Instrument, places: &[Fingered], under: &[Under], stem: Stem, pace: f64) -> Vec<f32> {
     let per_quarter = 60.0 / (tune.tempo * pace);
     let played = tune.unfold();
     let bar = tune.bar_length();
@@ -47,14 +48,26 @@ pub fn render(tune: &Tune, instrument: &Instrument, places: &[Fingered], stem: S
 
     match stem {
         Stem::Melody => {
+            let low = fuller::unfold(under, tune);
+            for (_, _, n) in &low {
+                let note = Pluck {
+                    // A pick or a thumb comes from the low strings and gets to the melody last.
+                    start: (seconds(n.at) - 0.012).max(0.0),
+                    seconds: to_f64(n.dur) * per_quarter,
+                    frequency: frequency(n.pitch),
+                    strength: accent(n.at) * 0.62,
+                };
+                synth::pluck(&mut out, &instrument.voice, &note, &mut rng);
+            }
             for (i, (index, n)) in played.melody.iter().enumerate() {
                 let place = places[*index];
+                let needed = low.iter().find(|(_, p, u)| u.at > n.at && p.string == place.string).map_or(length, |(_, _, u)| u.at);
                 // An open string rings until it is needed again. A pressed one stops when the finger lifts.
                 let until = if place.fret == 0 {
                     let again = played.melody[i + 1..].iter().find(|(j, _)| places[*j].string == place.string);
-                    again.map_or(length, |(_, later)| later.at).min(n.end() + 2)
+                    again.map_or(length, |(_, later)| later.at).min(n.end() + 2).min(needed)
                 } else {
-                    n.end()
+                    n.end().min(needed)
                 };
                 let note = Pluck {
                     start: seconds(n.at),
@@ -182,7 +195,7 @@ mod tests {
         let pitches: Vec<i32> = tune.melody.iter().map(|n| n.pitch).collect();
         let places = finger(&pitches, instrument, Hand::Free).unwrap();
         for pace in [0.6, 1.0] {
-            let stems = [Stem::Melody, Stem::Harmony, Stem::Backing, Stem::Click].map(|s| render(&tune, instrument, &places, s, pace));
+            let stems = [Stem::Melody, Stem::Harmony, Stem::Backing, Stem::Click].map(|s| render(&tune, instrument, &places, &[], s, pace));
             assert!(stems.iter().all(|s| s.len() == stems[0].len() && s.iter().all(|x| x.is_finite() && x.abs() < 1.0)));
             // One bar of lead-in: silent in the melody, counted in the click.
             let bar = (3.0 * 60.0 / (96.0 * pace) * RATE as f64) as usize;

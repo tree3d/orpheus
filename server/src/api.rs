@@ -29,6 +29,7 @@ use crate::{
     error::{AppError, Result},
     export,
     fingering::Hand,
+    fuller::Level,
     instrument::{self, Instrument},
     library::{Library, Pass, Progress},
     room::{self, Room},
@@ -149,8 +150,13 @@ async fn remove_tune(State(app): Shared, Path(id): Path<String>) -> Result<Statu
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Progress is kept for an instrument, and by itself for its intermediate level: `ukulele`, `ukulele-intermediate`.
+fn player(id: &str) -> Result<&'static Instrument> {
+    instrument::find(id.strip_suffix("-intermediate").unwrap_or(id))
+}
+
 async fn get_progress(State(app): Shared, Path((id, instrument)): Path<(String, String)>) -> Result<Json<Progress>> {
-    instrument::find(&instrument)?;
+    player(&instrument)?;
     Ok(Json(app.library.progress(&id, &instrument).await?))
 }
 
@@ -159,7 +165,7 @@ async fn record_pass(
     Path((id, instrument)): Path<(String, String)>,
     Body(pass): Body<Pass>,
 ) -> Result<Json<Progress>> {
-    instrument::find(&instrument)?;
+    player(&instrument)?;
     Ok(Json(app.library.record_pass(&id, &instrument, &pass).await?))
 }
 
@@ -170,6 +176,8 @@ async fn list_takes(State(app): Shared, Path(id): Path<String>) -> Result<Json<V
 #[derive(Deserialize)]
 struct TakeRequest {
     instrument: String,
+    #[serde(default)]
+    level: Level,
     background: Option<Band>,
     #[serde(default)]
     mood: String,
@@ -184,7 +192,7 @@ async fn start_take(State(app): Shared, Path(id): Path<String>, Body(ask): Body<
         return Err(AppError::bad("Say what the background should sound like."));
     }
     let tune = app.library.tune(&id).await?;
-    let take = app.studio.start(tune, instrument::find(&ask.instrument)?, ask.background, &ask.mood, ask.seed).await?;
+    let take = app.studio.start(tune, instrument::find(&ask.instrument)?, ask.level, ask.background, &ask.mood, ask.seed).await?;
     Ok((StatusCode::ACCEPTED, Json(take)))
 }
 
@@ -271,6 +279,8 @@ struct OnInstrument {
     instrument: String,
     #[serde(default)]
     hand: Hand,
+    #[serde(default)]
+    level: Level,
 }
 
 impl OnInstrument {
@@ -282,7 +292,7 @@ impl OnInstrument {
 
 async fn open_room(Body(ask): Body<OnInstrument>) -> Result<Json<Room>> {
     let instrument = ask.checked()?;
-    Ok(Json(room::room(&ask.tune, instrument, ask.hand)))
+    Ok(Json(room::room(&ask.tune, instrument, ask.hand, ask.level)))
 }
 
 #[derive(Deserialize)]
@@ -316,8 +326,8 @@ async fn make_stem(State(app): Shared, body: Bytes) -> Result<Response> {
             Bytes::from(app.studio.background(take, &tune, ask.pace).await?)
         } else {
             let made = tokio::task::spawn_blocking(move || {
-                let placed = room::place(&ask.on.tune, instrument, ask.on.hand);
-                let sound = stems::render(&placed.tune, instrument, &placed.places, ask.stem, ask.pace);
+                let placed = room::place(&ask.on.tune, instrument, ask.on.hand, ask.on.level);
+                let sound = stems::render(&placed.tune, instrument, &placed.places, &placed.under, ask.stem, ask.pace);
                 Bytes::from(synth::wav(&[sound], synth::RATE as u32))
             });
             made.await.map_err(|_| AppError::bad("This tune could not be turned into sound."))?
@@ -330,10 +340,10 @@ async fn make_stem(State(app): Shared, body: Bytes) -> Result<Response> {
 
 async fn make_export(State(app): Shared, Path(format): Path<String>, Body(ask): Body<OnInstrument>) -> Result<Response> {
     let instrument = ask.checked()?;
-    let placed = room::place(&ask.tune, instrument, ask.hand);
-    let score = || export::lilypond(&placed.tune, instrument, &engrave(&placed.tune, instrument, &placed.places));
+    let placed = room::place(&ask.tune, instrument, ask.hand, ask.level);
+    let score = || export::lilypond(&placed.tune, instrument, &engrave(&placed.tune, instrument, &placed.places, &placed.under));
     let (kind, bytes) = match format.as_str() {
-        "mid" => ("audio/midi", export::midi(&placed.tune)),
+        "mid" => ("audio/midi", export::midi(&placed.tune, &placed.under)),
         "abc" => ("text/vnd.abc", abc::write_for_yue2(&placed.tune).into_bytes()),
         "ly" => ("text/plain; charset=utf-8", score().into_bytes()),
         "pdf" => {
