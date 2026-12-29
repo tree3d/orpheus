@@ -7,7 +7,7 @@ use crate::{
     instrument::Instrument,
     theory::Chord,
     time::{Q, floor_to, q, whole},
-    tune::{ChordAt, Note, Tune},
+    tune::{ChordAt, Dynamic, Note, Tune},
 };
 
 #[derive(Debug, Deserialize)]
@@ -208,6 +208,7 @@ fn lilt(tune: &Tune) -> Result<Tune, String> {
         melody: notes(&tune.melody),
         harmony: notes(&tune.harmony),
         chords: chords.collect(),
+        dynamics: tune.dynamics.iter().map(|d| Dynamic { at: bend(d.at), ..*d }).collect(),
         ..tune.clone()
     };
     bent.validate().map_err(|_| "This tune's rhythm is too fine to bend that way.".to_string())?;

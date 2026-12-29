@@ -12,7 +12,8 @@ It runs on your own computer, and it's free.
 Every tune has an animal. Each bar you can play cleanly lays more of its mosaic, until the whole animal is there.
 
 - **Two levels.** Play the melody alone, or with a bass and easy chords under it, worked out for your instrument. The AI recordings can have them too.
-- **Compose.** Sketch four new tunes at a time in a folk or baroque style (no AI needed), describe one to an AI, paste ABC, or start with empty bars.
+- **Compose.** Sketch four new tunes at a time in a folk, baroque or opera style (no AI needed), describe one to an AI, paste ABC, or start with empty bars.
+- **Loud and quiet.** Opera sketches go from whispered suspense, with silences, to dramatic climaxes. You hear it, and see it in the score.
 - **Practise.** Every note shows its string, fret and finger. Slow down, loop, count in, and mute any part.
 - **Play along.** Have a band recorded for a tune, from a folk session to a film score, and play the melody over it at any tempo.
 - **Be heard.** Play into the microphone, and Orpheus marks the notes it didn't hear.

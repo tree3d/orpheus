@@ -24,6 +24,15 @@ export interface ChordAt {
   symbol: string
 }
 
+export type Loudness = 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff'
+
+/** How loud to play from a moment on, and where that swells or fades to by the next mark. */
+export interface Dynamic {
+  at: Fraction
+  mark: Loudness
+  to?: Loudness
+}
+
 export interface Section {
   name: string
   bars: number
@@ -49,6 +58,8 @@ export interface Tune {
   melody: Note[]
   harmony: Note[]
   chords: ChordAt[]
+  /** Missing for a tune that is played evenly. */
+  dynamics?: Dynamic[]
   updated: number
 }
 
@@ -122,6 +133,9 @@ export interface EngravedBar {
   /** The lower voice. */
   under: LowEvent[]
   chords: { at: number; symbol: string }[]
+  dynamics: { at: number; mark: Loudness; to: Loudness | null }[]
+  /** Pieces of hairpins, and how far each is open at either end, from 0 to 1. */
+  swells: { from: number; to: number; open: [number, number] }[]
 }
 
 export interface PlayedNote {

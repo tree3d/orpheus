@@ -4,8 +4,8 @@ The live state of the build, kept so that anyone can stop it or take it over at 
 
 **Marks:** `[x]` done and checked · `[~]` started, not finished or not checked · `[ ]` not started
 
-**Last updated:** 2026-12-28, version 0.2.0: styles, better fingering, and an intermediate level with bass and chords
-**Working on now:** nothing. The intermediate level and its recordings still need a player's verdict, by hand and by ear
+**Last updated:** 2026-12-29, version 0.3.0: an opera style, with loud, quiet and silence
+**Working on now:** a player's verdict on opera. The intermediate level and its recordings need one too, by hand and by ear
 
 ---
 
@@ -99,6 +99,9 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 - [x] Sketch composer: seeded, no AI model needed (`sketch.rs`)
 - [x] Sketches in a style: folk and baroque, 14 dances (`style.rs`, rules in `styles/*.json`). Written from the outside
       in: form, light and shade, skeleton, surface. No bar is taken from an existing tune. See "Learned about style"
+- [x] Opera: five scenes (aria, lament, barcarolle, storm, overture) in which tension rules height, loudness, rhythm and
+      silence together (`styles/opera.json`, moods in `style.rs`). See "Learned about opera"
+- [ ] The same judged by a player
 - [x] Upbeats, with first and second endings that lead into each repeat, in the dances that have them
 - [x] Written for the chosen instrument: from its lowest string to the seventh fret of its highest. In flat keys, which
       have few open strings on a mandolin, a prelude can still climb
@@ -111,6 +114,10 @@ Remake with `node generate.mjs [name ...]`. Originals are kept in `tools/assets/
 **Sound and files**
 - [x] Plucked-string synth, stems: melody, harmony, backing, click (`synth.rs`, `stems.rs`). Within 3 cents
 - [x] MIDI export (`export.rs`)
+- [x] Loud and quiet (`Tune::dynamics`): from `pp` to `ff`, with swells. Measured in the sound of an aria, the peak is 16 dB
+      above the hush and the silences are silent. In the tiles, the score, MIDI and LilyPond source
+- [ ] Loud and quiet in ABC files, in the Workshop as something to edit, and in YuE2 recordings, which also fill silences
+- [ ] The marks on a printed PDF: written, but not yet seen on paper
 - [x] LilyPond source and PDF: six tunes engraved cleanly with 2.26.0, PDF saved from the browser
 
 **YuE2 (optional)**
@@ -184,6 +191,7 @@ Everything marked `[x]` was tried in headless Edge against the release build, wi
 
 ## What could come next
 
+- [ ] Tremolo on long loud notes, as mandolin players do. Opera would gain most from it
 - [ ] More styles: a file of rules in `styles/`, a few lines in `style.rs` and one in `compose.vue`
 - [ ] Pieces by great composers in the library, for playing
 - [ ] A warning when a tune has notes too fast to play
@@ -248,6 +256,22 @@ What a style is made of, and what `styles/*.json` holds:
 
 Tests write about 1,500 tunes. Of the bars with more than four notes, fewer than 1 in 200 also occur in the 36 real scores
 they are compared with, and never two in a row.
+
+## Learned about opera
+
+- **A climax is a process**, not a loud place. [A study of climaxes in verismo opera](https://mtosmt.org/ojs/index.php/mto/article/view/542/72)
+  (Ji Yeon Lee) describes a steady beginning, an intensification that climbs, swells and hurries through ever shorter
+  phrases, a short delay, the high point, and a release. Phrases here have these jobs as moods: `theme`, `surge`, `brink`,
+  `peak`, `fall`.
+- **The climax that fails** is the strongest trick in it: where the peak should come there is a whisper or silence, and a
+  greater wave starts from there. That is the mood `plunge`.
+- **Suspense** is low, soft and slow, with repeated notes, half steps, a diminished seventh or the Neapolitan chord, and a
+  rest at the end. A lament goes over [a bass that falls a fourth](https://en.wikipedia.org/wiki/Lament_bass).
+- **A [Rossini crescendo](https://dictionary.onmusic.org/terms/2945-rossini_crescendo)** repeats one phrase, each time higher,
+  louder and fuller. The overture is built on it.
+- **Here height does follow tension**, which was wrong for folk tunes. It works because the waves break: nearly every
+  scene rises more than once and all fall at the end. Tests hold it to that.
+- **Nothing may lie above a quiet melody.** Open high strings over it, which suit other tunes, take the darkness away.
 
 ## Learned about getting a plucked sound
 

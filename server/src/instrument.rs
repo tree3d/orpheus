@@ -179,7 +179,7 @@ mod tests {
     fn every_shape_is_the_chord_it_claims() {
         for instrument in all() {
             for root in ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"] {
-                for suffix in ["", "m", "7", "m7", "maj7", "dim", "sus4"] {
+                for suffix in ["", "m", "7", "m7", "maj7", "dim", "dim7", "sus4"] {
                     let chord = Chord::parse(&format!("{root}{suffix}")).unwrap();
                     let shape = instrument.chord_shape(&chord).unwrap_or_else(|| panic!("{} {root}{suffix}", instrument.id));
                     for (open, fret) in instrument.strings.iter().zip(shape) {

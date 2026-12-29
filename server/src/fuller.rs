@@ -357,6 +357,8 @@ fn move_on<'a>(
                 let open = (0..instrument.strings.len()).filter(free).map(|string| Fingered { string, fret: 0, finger: 0, position: places[i].position });
                 let mut can: Vec<Fingered> = poses[i].iter().copied().chain(open).collect();
                 can.retain(|p| tones.contains(&pitch(p).rem_euclid(12)) && (pitch(p) - pitch(&places[i])).abs() >= 3);
+                // In a drama height means tension, so nothing may lie above the melody.
+                can.retain(|p| tune.dynamics.is_empty() || pitch(p) < pitch(&places[i]));
                 can.sort_by_key(|p| std::cmp::Reverse(pitch(p)));
                 // From the top of the pose down to its bass, and round again.
                 // One note alone would only hammer, so it leaves every other beat empty.
@@ -378,7 +380,8 @@ fn written(tune: &Tune, instrument: &Instrument, places: &[Fingered], poses: &[V
     let mut out = Vec::with_capacity(plucked.len());
     for (n, (at, notes)) in plucked.iter().enumerate() {
         let bar_end = floor_to(*at, bar) + bar;
-        let dur = starts.get(n + 1).map_or(bar_end, |next| (*next).min(bar_end)) - at;
+        let hush = tune.hush_after(*at);
+        let dur = starts.get(n + 1).map_or(bar_end, |next| (*next).min(bar_end)).min(hush.unwrap_or(bar_end)) - at;
         let ring = |place: &Fingered| {
             // Until the string is plucked again, or the finger has to leave, or two bars have gone by.
             let again = plucked[n + 1..].iter().find(|(_, others)| others.iter().any(|o| o.string == place.string)).map(|p| p.0);
@@ -388,7 +391,7 @@ fn written(tune: &Tune, instrument: &Instrument, places: &[Fingered], poses: &[V
             // An open string of the old chord would blur a new one.
             let chord = tune.chords.iter().find(|c| c.at > *at).map(|c| c.at);
             let chord_end = if place.fret == 0 { chord } else { None };
-            [again, gone.map(|g| g.0.0.at), chord_end, Some(at + bar * 2), Some(tune.length())].into_iter().flatten().min().unwrap_or(bar_end) - at
+            [again, gone.map(|g| g.0.0.at), chord_end, hush, Some(at + bar * 2), Some(tune.length())].into_iter().flatten().min().unwrap_or(bar_end) - at
         };
         let mut notes: Vec<UnderNote> =
             notes.iter().map(|p| UnderNote { pitch: instrument.strings[p.string] + p.fret, place: *p, rings: ring(p) }).collect();
@@ -493,6 +496,24 @@ mod tests {
             assert!(basses * 10 > bars * 7, "{id}: {basses} basses in {bars} bars");
             assert!(moves * 5 < bars, "{id}: the hand moves {moves} times in {bars} bars");
             assert!(open * 5 > notes * 2, "{id}: only {open} of {notes} notes are open strings");
+        }
+    }
+
+    #[test]
+    fn a_drama_keeps_its_silences_and_its_low_notes_low() {
+        let on = instrument::find("octave-mandolin").unwrap();
+        for (seed, dance) in [Dance::Aria, Dance::Lament, Dance::Barcarolle, Dance::Storm, Dance::Overture].into_iter().enumerate() {
+            let key = Key { tonic: "A".into(), mode: Mode::Minor };
+            let brief = Brief { style: Style::Opera, dance, key, busy: 0.5, seed: seed as u64, contrast: 0.7, instrument: Some(on.id.clone()) };
+            let (tune, _) = crate::arrange::fit(&style::compose(&brief).unwrap(), on);
+            let (_, under) = arrange(&tune, on, Hand::Free).unwrap();
+            assert!(under.len() > tune.bar_count(), "{dance:?}");
+            for u in &under {
+                let above = tune.melody.iter().rfind(|n| n.at <= u.at).unwrap();
+                assert!(u.notes.iter().all(|n| n.pitch < above.pitch), "{dance:?}: something is above the melody at {}", u.at);
+                let hush = tune.hush_after(u.at).unwrap_or(tune.length());
+                assert!(u.at + u.dur <= hush && u.notes.iter().all(|n| u.at + n.rings <= hush), "{dance:?}: something sounds in the silence after {}", u.at);
+            }
         }
     }
 

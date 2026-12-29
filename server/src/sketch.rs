@@ -55,6 +55,11 @@ pub enum Dance {
     Gavotte,
     Bourree,
     Prelude,
+    Aria,
+    Lament,
+    Barcarolle,
+    Storm,
+    Overture,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -136,6 +141,11 @@ impl Dance {
             Dance::Gavotte => "gavotte",
             Dance::Bourree => "bourree",
             Dance::Prelude => "prelude",
+            Dance::Aria => "aria",
+            Dance::Lament => "lament",
+            Dance::Barcarolle => "barcarolle",
+            Dance::Storm => "storm",
+            Dance::Overture => "overture",
         }
     }
 
@@ -381,6 +391,7 @@ pub fn sketch(brief: &Brief) -> Tune {
         melody,
         harmony: vec![],
         chords,
+        dynamics: vec![],
         updated: 0,
     }
 }

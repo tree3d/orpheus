@@ -1,0 +1,135 @@
+{
+  "strict": true,
+  "gestures": [["0", 1], ["0 1", 1], ["0 -1", 1], ["0 1 2", 1], ["0 -1 -2", 1], ["0 1 0 -1", 1]],
+  "dances": {
+    "aria": {
+      "name": "Aria", "metre": [4, 4], "tempo": 66, "divide": [["2 2", 1]], "voices": [["u", 1]], "form": "scene",
+      "cells": [["2", 3, 0.05], ["1 1", 5, 0.2], ["3/2 1/2", 5, 0.35], ["1 1/2 1/2", 4, 0.5], ["1 1/3 1/3 1/3", 2, 0.55], ["1/2 1/2 1/2 1/2", 5, 0.65], ["3/4 1/4 1/2 1/2", 3, 0.75], ["1/3 1/3 1/3 1/3 1/3 1/3", 3, 0.85], ["1/4 1/4 1/4 1/4 1/4 1/4 1/4 1/4", 3, 1.0]]
+    },
+    "lament": {
+      "name": "Lament", "metre": [3, 4], "tempo": 58, "divide": [["1 1 1", 3], ["2 1", 2], ["1 2", 2]], "voices": [["u", 1]], "form": "lament",
+      "cells": [["2", 3, 0.05], ["1", 4, 0.15], ["3/2 1/2", 4, 0.35], ["1/2 1/2", 5, 0.5], ["1 1/2 1/2", 3, 0.5], ["3/4 1/4", 3, 0.6], ["1/3 1/3 1/3", 3, 0.75], ["1/2 1/2 1/2 1/2", 3, 0.75], ["1/4 1/4 1/4 1/4", 4, 1.0], ["1/3 1/3 1/3 1/3 1/3 1/3", 2, 0.95]]
+    },
+    "barcarolle": {
+      "name": "Barcarolle", "metre": [6, 8], "tempo": 78, "divide": [["3/2 3/2", 1]], "voices": [["u", 1]], "form": "scene",
+      "cells": [["3/2", 3, 0.05], ["1 1/2", 6, 0.3], ["1/2 1/2 1/2", 6, 0.65], ["3/4 1/4 1/2", 3, 0.6], ["1/2 1/4 1/4 1/2", 3, 0.85], ["1/4 1/4 1/4 1/4 1/4 1/4", 3, 1.0]]
+    },
+    "storm": {
+      "name": "Storm", "metre": [4, 4], "tempo": 144, "divide": [["2 2", 1]], "voices": [["u", 1]], "form": "scene",
+      "cells": [["2", 3, 0.03], ["1 1", 5, 0.2], ["3/2 1/2", 4, 0.35], ["1 1/2 1/2", 4, 0.55], ["1/2 1 1/2", 2, 0.5], ["1/2 1/2 1/2 1/2", 8, 0.9]]
+    },
+    "overture": {
+      "name": "Overture", "metre": [4, 4], "tempo": 126, "divide": [["2 2", 1]], "voices": [["u", 1]], "form": "crescendo",
+      "cells": [["2", 3, 0.03], ["1 1", 5, 0.2], ["3/2 1/2", 4, 0.35], ["1 1/2 1/2", 5, 0.55], ["1/2 1/2 1", 4, 0.5], ["1/2 1/2 1/2 1/2", 7, 0.9]]
+    }
+  },
+  "moods": {
+    "hush": { "height": [0.2, 0.22], "loud": [0, 0], "pulse": [0.12, 0.2], "breath": true, "gestures": [["0", 1], ["0 =", 4], ["0 -1", 2], ["0 1", 1], ["0 = =", 4], ["0 = 1", 2], ["0 1 =", 2], ["0 = = =", 3], ["0 = 1 =", 3], ["0 = = -1", 2]] },
+    "doubt": { "height": [0.3, 0.38], "loud": [0, 1], "pulse": [0.25, 0.35], "breath": true, "gestures": [["0", 1], ["0 -1", 5], ["0 =", 1], ["0 c1", 1], ["0 1 =", 3], ["0 -1 =", 2], ["0 -1 -2", 1], ["0 1 = -1", 3], ["0 = 1 =", 2]] },
+    "theme": { "height": [0.45, 0.55], "loud": [2, 2], "pulse": [0.35, 0.45], "gestures": [["0", 1], ["0 -1", 3], ["0 1", 3], ["0 c1", 2], ["0 c-1", 2], ["0 c1 1", 3], ["0 -1 -2", 2], ["0 1 2", 2], ["0 1 =", 2], ["0 1 0 -1", 3], ["0 c1 1 0", 3], ["0 -1 -2 -1", 2], ["0 c2 c1 1", 2]] },
+    "surge": { "height": [0.3, 0.92], "loud": [1, 4], "pulse": [0.5, 1.0], "presses": true, "gestures": [["0", 1], ["0 1", 4], ["0 c1", 3], ["0 1 2", 4], ["0 c1 c2", 4], ["0 -1 1", 2], ["0 1 2 3", 5], ["0 c1 c2 c3", 4], ["0 -1 0 1", 3], ["0 = 1 2", 2], ["0 1 2 3 4 5", 4], ["0 c1 1 2 c2 3", 2], ["0 1 2 3 4 5 6 7", 4], ["0 -1 0 1 2 1 2 3", 3]] },
+    "brink": { "height": [0.9, 0.88], "loud": [4, 4], "pulse": [0.0, 0.0], "breath": true, "gestures": [["0", 1], ["0 =", 1], ["0 1", 1]] },
+    "peak": { "height": [0.98, 0.86], "loud": [5, 5], "pulse": [0.35, 0.5], "gestures": [["0", 1], ["0 c-1", 4], ["0 -1", 3], ["0 c-1 c-2", 4], ["0 -1 -2", 3], ["0 c-2 c-1", 2], ["0 -1 -2 -3", 3], ["0 c-1 c-2 c-3", 4], ["0 1 0 c-1", 3]] },
+    "fall": { "height": [0.85, 0.4], "loud": [4, 2], "pulse": [0.75, 0.6], "gestures": [["0", 1], ["0 -1", 4], ["0 c-1", 3], ["0 -1 -2", 5], ["0 c-1 c-2", 3], ["0 -1 -2 -3", 5], ["0 1 0 -1", 3], ["0 c-1 -1 c-2", 2], ["0 -1 -2 -3 -4 -5", 5], ["0 -1 -2 -3 -4 -5 -6 -7", 5], ["0 1 0 -1 -2 -1 -2 -3", 3]] },
+    "plunge": { "height": [0.25, 0.18], "loud": [0, 0], "pulse": [0.05, 0.1], "breath": true, "gestures": [["0", 1], ["0 =", 4], ["0 -1", 2], ["0 = =", 3], ["0 = = =", 3]] },
+    "after": { "height": [0.42, 0.34], "loud": [1, 0], "pulse": [0.2, 0.15], "gestures": [["0", 1], ["0 =", 2], ["0 -1", 3], ["0 -1 =", 2], ["0 = -1", 2], ["0 1 0 -1", 2], ["0 = = -1", 2]] },
+    "roll1": { "height": [0.28, 0.32], "loud": [0, 0], "pulse": [0.5, 0.5], "gestures": [["0", 1], ["0 1", 2], ["0 c1", 2], ["0 1 0", 2], ["0 c1 1", 2], ["0 c1 c2 c1", 3], ["0 1 0 c1", 3], ["0 -1 0 c1", 3]] },
+    "roll2": { "height": [0.42, 0.48], "loud": [1, 2], "pulse": [0.55, 0.55], "gestures": [["0", 1], ["0 c1 c2 c1", 1]] },
+    "roll3": { "height": [0.6, 0.68], "loud": [3, 4], "pulse": [0.8, 0.8], "gestures": [["0", 1], ["0 1", 2], ["0 c1", 2], ["0 c1 c2", 2], ["0 1 2 3", 3], ["0 c1 c2 c3", 3], ["0 1 0 c1", 2]] },
+    "roll4": { "height": [0.82, 0.92], "loud": [4, 5], "pulse": [1.0, 1.0], "presses": true, "gestures": [["0", 1], ["0 1 2 3", 3], ["0 c1 c2 c1", 3], ["0 -1 0 1", 3]] }
+  },
+  "forms": {
+    "scene": [[
+      { "times": 1, "phrases": [
+        "pedal I aaao hush, theme I bebb theme, climb I dfdf surge, trick I oo plunge",
+        "theme I bebc theme, doubt I aaah doubt, climb I ddff surge, brink I o brink, peak I gg peak, cadence I fc fall",
+        "pedal I aaah hush, climb I dfdf surge, trick I oo plunge, theme R bebh theme, cadence R fc fall",
+        "pedal I aoao hush, theme I bbeh theme, doubt I aaoo doubt, climb I ddff surge, cadence G fc fall",
+        "doubt I aaao doubt, theme I bebc theme, climb I dfdf surge, trick I ao plunge, pedal I aaah hush"
+      ] },
+      { "times": 1, "phrases": [
+        "doubt I aaah doubt, climb I ddff surge, trick I oo plunge, pedal I ao hush, climb I ddifff surge, brink I oo brink, peak I gbgg peak, cadence I fc fall, tail I aaoc after",
+        "pedal I aaao hush, climb I ddifff surge, brink I oo brink, peak I ggbg peak, cadence I fc fall, tail I aoac after",
+        "theme I bebh theme, doubt I aaoo doubt, climb I ddff surge, brink I o brink, peak I gbgb peak, climb I ffff surge, peak I gg peak, cadence I fc fall, tail I aaoc after",
+        "climb I ddff surge, trick I ao plunge, doubt I aaah doubt, climb I ddifff surge, brink I oo brink, peak I gggg peak, cadence I fc fall, tail I aoac after",
+        "theme I bebb theme, climb I dfdf surge, trick I oo plunge, climb I ffff surge, brink I oo brink, peak I gbgg peak, cadence I fc fall, tail I aaoc after"
+      ] }
+    ]],
+    "lament": [[
+      { "times": 1, "phrases": [
+        "ground I aaao hush, ground I bebb theme, ground I ddeh doubt, climb I ddff surge, trick I oo plunge",
+        "ground I aoao hush, ground I bbeb theme, climb I dfdf surge, cadence I fc fall, ground I aaah hush",
+        "ground I bebb theme, ground I aaah doubt, climb I ddff surge, trick I oo plunge, ground I aaao hush"
+      ] },
+      { "times": 1, "phrases": [
+        "ground I aaah doubt, climb I ddifff surge, brink I oo brink, peak I gbgg peak, cadence I fc fall, ground I aaao hush, tail I aaoc after",
+        "ground I bebb theme, climb I ddff surge, trick I oo plunge, climb I ddifff surge, brink I o brink, peak I gbgb peak, cadence I fc fall, tail I aoac after",
+        "climb I ddff surge, brink I o brink, peak I gg peak, trick I oo plunge, ground I aaah doubt, climb I dfdf surge, peak I gbgg peak, cadence I fc fall, tail I aaoc after"
+      ] }
+    ]],
+    "crescendo": [[
+      { "times": 1, "phrases": [
+        "pedal I aaao hush, theme I bebc theme, doubt I aaao doubt, climb I ddff surge, trick I oo plunge",
+        "doubt I aaoo doubt, pedal I aaah hush, theme I bebb theme, climb I dfdf surge, brink I o brink",
+        "pedal I aoao hush, climb I dfdf surge, trick I oo plunge, theme I bebc theme, doubt I aaah doubt"
+      ] },
+      { "times": 1, "phrases": [
+        "roll I rkrk roll1, roll I rkrk roll2, roll I sksk roll3, roll I ffff roll4, brink I oo brink, peak I gbgg peak, cadence I fc fall, tail I aaoc after",
+        "roll I rkrk roll1, roll I rkrk roll2, roll I sfsf roll3, trick I oo plunge, roll I sksk roll3, roll I ffff roll4, peak I gbgg peak, cadence I fc fall, tail I aoac after",
+        "roll I rkrk roll1, roll I rkrk roll2, roll I sksk roll3, roll I ffff roll4, trick I oo plunge, climb I ffff surge, peak I gggg peak, cadence I fc fall, tail I aaoc after"
+      ] }
+    ]]
+  },
+  "schemas": [
+    { "name": "heartbeat", "role": "pedal", "chords": "I I iv I", "melody": [5, 5, 6, 5], "bass": [1, 1, 1, 1] },
+    { "name": "shadow", "role": "pedal", "chords": "I N V I", "melody": [1, 2, 7, 1], "bass": [1, 4, 5, 1] },
+    { "name": "question", "role": "pedal", "chords": "I iv I V", "melody": [3, 4, 3, 2], "bass": [1, 1, 1, 5] },
+    { "name": "half light", "role": "pedal", "chords": "I iv o7 V", "melody": [5, 6, 6, 5], "bass": [1, 1, 1, 5] },
+    { "name": "footsteps", "role": "pedal", "mode": "minor", "chords": "I VII VI V", "melody": [1, 7, 6, 5], "bass": [1, 7, 6, 5] },
+
+    { "name": "falling fourth", "role": "ground", "mode": "minor", "chords": "I VII VI V", "melody": [3, 2, 1, 7], "bass": [1, 7, 6, 5] },
+    { "name": "falling fourth in tears", "role": "ground", "mode": "minor", "chords": "I V iv V", "melody": [5, 5, 4, 5], "bass": [1, 7, 6, 5] },
+    { "name": "falling fourth over the edge", "role": "ground", "mode": "minor", "chords": "I VII o7/V V", "melody": [5, 5, 6, 5], "bass": [1, 7, 6, 5] },
+    { "name": "falling fourth", "role": "ground", "mode": "major", "chords": "I iii vi V", "melody": [5, 5, 3, 2], "bass": [1, 7, 6, 5] },
+    { "name": "falling fourth in tears", "role": "ground", "mode": "major", "chords": "I V o7/V V", "melody": [3, 2, 1, 7], "bass": [1, 7, 6, 5] },
+
+    { "name": "sighing sixth", "role": "theme", "chords": "I iv V7 I", "melody": [5, 6, 4, 3], "bass": [1, 4, 5, 1] },
+    { "name": "turning home", "role": "theme", "chords": "I V V7 I", "melody": [3, 2, 4, 3], "bass": [1, 5, 5, 1] },
+    { "name": "reaching", "role": "theme", "chords": "I vi iv V", "melody": [5, 1, 6, 5], "bass": [1, 6, 4, 5] },
+    { "name": "borrowed light", "role": "theme", "chords": "I V/iv iv I", "melody": [5, 7, 6, 5], "bass": [1, 3, 4, 1] },
+
+    { "name": "knife edge", "role": "doubt", "chords": "iv o7/V V V", "melody": [6, 6, 5, 5], "bass": [4, 4, 5, 5] },
+    { "name": "wrong door", "role": "doubt", "chords": "N o7 I V", "melody": [4, 4, 3, 2], "bass": [4, 7, 1, 5] },
+    { "name": "listening", "role": "doubt", "chords": "vi o7/V V V7", "melody": [1, 1, 7, 7], "bass": [6, 4, 5, 5] },
+    { "name": "trembling", "role": "doubt", "chords": "o7 I o7/V V", "melody": [6, 5, 4, 5], "bass": [7, 1, 4, 5] },
+
+    { "name": "monte", "role": "climb", "by": 1, "chords": "V/iv iv V/V V", "melody": [3, 4, 4, 5], "bass": [3, 4, 4, 5] },
+    { "name": "pressing", "role": "climb", "chords": "I o7/V V o7", "melody": [3, 4, 5, 6], "bass": [1, 4, 5, 7] },
+    { "name": "stairs", "role": "climb", "chords": "I iii iv V", "melody": [1, 3, 4, 5], "bass": [1, 3, 4, 5] },
+    { "name": "breaking out", "role": "climb", "chords": "vi N o7 V7", "melody": [1, 2, 4, 5], "bass": [6, 4, 7, 5] },
+
+    { "name": "wheel", "role": "roll", "chords": "I V7 V7 I", "melody": [3, 4, 2, 3], "bass": [1, 5, 5, 1] },
+
+    { "name": "held fifth", "role": "brink", "chords": "I V7", "melody": [5, 5], "bass": [5, 5] },
+    { "name": "held leading note", "role": "brink", "chords": "V V7", "melody": [7, 7], "bass": [5, 5] },
+    { "name": "held fourth", "role": "brink", "chords": "iv V7", "melody": [4, 4], "bass": [4, 5] },
+
+    { "name": "full light", "role": "peak", "chords": "I iv V7 I", "melody": [5, 6, 4, 3], "bass": [1, 4, 5, 1] },
+    { "name": "cry", "role": "peak", "chords": "I V/iv iv I", "melody": [5, 7, 6, 5], "bass": [1, 3, 4, 1] },
+    { "name": "blow", "role": "peak", "chords": "N I V7 I", "melody": [4, 3, 2, 1], "bass": [4, 5, 5, 1] },
+    { "name": "fate", "role": "peak", "chords": "I vi iv V", "melody": [1, 1, 6, 5], "bass": [1, 6, 4, 5] },
+
+    { "name": "false step", "role": "trick", "chords": "vi iv", "melody": [1, 1], "bass": [6, 4] },
+    { "name": "trapdoor", "role": "trick", "chords": "o7/V o7/V", "melody": [1, 1], "bass": [4, 4] },
+    { "name": "cold air", "role": "trick", "chords": "vi N", "melody": [6, 6], "bass": [6, 4] },
+
+    { "name": "simple cadence", "role": "cadence", "chords": "iv V7 I", "melody": [1, 7, 1], "bass": [4, 5, 1] },
+    { "name": "dark cadence", "role": "cadence", "chords": "N V7 I", "melody": [2, 7, 1], "bass": [4, 5, 1] },
+    { "name": "long cadence", "role": "cadence", "chords": "I V7 I", "melody": [3, 2, 1], "bass": [5, 5, 1] },
+    { "name": "torn cadence", "role": "cadence", "chords": "o7/V V7 I", "melody": [1, 7, 1], "bass": [4, 5, 1] },
+
+    { "name": "embers", "role": "tail", "chords": "I iv I I", "melody": [5, 6, 5, 1], "bass": [1, 1, 1, 1] },
+    { "name": "last shadow", "role": "tail", "chords": "I N V7 I", "melody": [1, 2, 7, 1], "bass": [1, 4, 5, 1] },
+    { "name": "farewell", "role": "tail", "chords": "vi iv V7 I", "melody": [1, 1, 7, 1], "bass": [6, 4, 5, 1] }
+  ]
+}

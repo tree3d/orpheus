@@ -418,6 +418,7 @@ fn build(title: Option<String>, key: Key, metre: (u32, u32), tempo: Option<f64>,
         melody: vec![],
         harmony: vec![],
         chords: vec![],
+        dynamics: vec![],
         updated: 0,
     };
 

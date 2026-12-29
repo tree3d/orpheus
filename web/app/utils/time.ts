@@ -23,6 +23,21 @@ export function barTicks(tune: Pick<Tune, 'metre'>): number {
   return (tune.metre[0] * 4 * TICKS) / tune.metre[1]
 }
 
+const LEVELS = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
+
+/** How loud each moment is, from 0 for a whisper to 1. A tune without marks is at full strength throughout. */
+export function loudness(tune: Pick<Tune, 'dynamics' | 'sections' | 'metre'>): (at: number) => number {
+  const end = (barCount(tune) * tune.metre[0] * 4) / tune.metre[1]
+  const marks = (tune.dynamics ?? []).map((d) => ({ at: toNumber(d.at), from: LEVELS.indexOf(d.mark) / 5, to: LEVELS.indexOf(d.to ?? d.mark) / 5 }))
+  return (at) => {
+    const i = marks.findLastIndex((m) => m.at <= at + 1e-6)
+    if (i < 0) return 1
+    const { at: start, from, to } = marks[i]!
+    const until = marks[i + 1]?.at ?? end
+    return from + (to - from) * Math.min(1, (at - start) / Math.max(until - start, 1e-6))
+  }
+}
+
 export function barCount(tune: Pick<Tune, 'sections'>): number {
   return tune.sections.reduce((sum, s) => sum + s.bars, 0)
 }

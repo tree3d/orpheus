@@ -199,3 +199,84 @@ fn shapes_of_all(tune: &Tune) -> Vec<(Vec<Q>, Vec<i32>)> {
     }
     bars
 }
+
+const SCENES: [Dance; 5] = [Dance::Aria, Dance::Lament, Dance::Barcarolle, Dance::Storm, Dance::Overture];
+
+/// How loud a tune is at each note, with the note.
+fn heard(tune: &Tune) -> Vec<(f64, &Note)> {
+    tune.melody.iter().map(|n| (tune.loudness(n.at).expect("opera says how loud it is"), n)).collect()
+}
+
+#[test]
+fn opera_goes_from_a_whisper_to_one_great_peak_and_back() {
+    let known: Vec<Vec<_>> = real_tunes().iter().map(shapes).collect();
+    let pairs: Vec<_> = known.iter().flat_map(|t| t.windows(2)).filter(|w| w[0].is_some() && w[1].is_some()).collect();
+    std::thread::scope(|threads| {
+        for scene in SCENES {
+            let pairs = &pairs;
+            threads.spawn(move || {
+                for brief in briefs(Style::Opera, scene) {
+                    let tune = compose(&brief).unwrap_or_else(|| panic!("{brief:?} gave nothing"));
+                    tune.validate().unwrap_or_else(|e| panic!("{brief:?}: {e}"));
+                    let end = tune.melody.last().unwrap();
+                    assert_eq!((end.pitch.rem_euclid(12), end.end()), (brief.key.tonic_pitch_class(), tune.length()), "{brief:?}");
+                    let heard = heard(&tune);
+                    let middle = |of: &dyn Fn(f64) -> bool| {
+                        let pitches: Vec<f64> = heard.iter().filter(|h| of(h.0)).map(|h| f64::from(h.1.pitch)).collect();
+                        assert!(!pitches.is_empty(), "{brief:?} is never that loud, or never that quiet");
+                        pitches.iter().sum::<f64>() / pitches.len() as f64
+                    };
+                    // Quiet is low and loud is high, by a good distance.
+                    let (loudest, quietest) = heard.iter().fold((0f64, 1f64), |(l, q), h| (l.max(h.0), q.min(h.0)));
+                    assert!(loudest - quietest > 0.35, "{brief:?} is too even");
+                    let rise = middle(&|l| l > loudest - 0.05) - middle(&|l| l < quietest + 0.05);
+                    assert!(rise > 4.0, "{brief:?}: the peak is only {rise:.1} half steps above the hush");
+                    // The peak comes late, but is never the end.
+                    let at = heard.iter().rfind(|h| h.0 > loudest - 0.01).unwrap().1.at / tune.length();
+                    assert!((0.5..0.95).contains(&time::to_f64(at)), "{brief:?}");
+                    // The breath is held at least twice, and then even the chords stop.
+                    let silences = tune.melody.windows(2).filter(|w| w[0].end() < w[1].at).collect::<Vec<_>>();
+                    assert!(silences.len() >= 2, "{brief:?} never holds its breath");
+                    for w in silences {
+                        assert!(!tune.chords.iter().any(|c| c.at < w[1].at && c.end() > w[0].end()), "{brief:?} has chords in a silence");
+                    }
+                    // Suspense, not frenzy: a player has to get through it.
+                    let shortest = tune.melody.iter().map(|n| n.dur).min().unwrap();
+                    assert!(tune.tempo / 60.0 / time::to_f64(shortest) < 5.5, "{brief:?} is too fast to play");
+                    for pair in shapes(&tune).windows(2) {
+                        assert!(!pairs.contains(&pair), "{brief:?} quotes a real tune");
+                    }
+                }
+            });
+        }
+    });
+}
+
+#[test]
+fn opera_rises_and_falls_more_than_once() {
+    let (mut all, mut waves, mut climbing) = (0, 0, 0);
+    for scene in SCENES {
+        for brief in briefs(Style::Opera, scene) {
+            let tune = compose(&brief).unwrap();
+            let mut loud = false;
+            let mut rises = 0;
+            for (level, _) in heard(&tune) {
+                rises += usize::from(!loud && level > 0.55);
+                loud = if loud { level > 0.3 } else { level > 0.55 };
+            }
+            all += 1;
+            waves += usize::from(rises >= 2);
+            climbing += usize::from(climb(&tune.melody, tune.bar_count(), tune.bar_length()) > 0.5);
+        }
+    }
+    println!("{waves} of {all} rise more than once, {climbing} climb steadily");
+    assert!(waves * 10 > all * 9, "only {waves} of {all} rise more than once");
+    assert!(climbing * 4 < all, "{climbing} of {all} climb steadily");
+}
+
+#[test]
+fn opera_knows_its_dark_chords() {
+    let spell = |tonic: &str, mode: Mode, text: &str| Harmony::read(text).symbol(&Area::on(&Key { tonic: tonic.into(), mode }, 0), true);
+    assert_eq!([spell("A", Mode::Minor, "N"), spell("A", Mode::Minor, "o7"), spell("A", Mode::Minor, "o7/V")], ["Bb", "G#dim7", "D#dim7"]);
+    assert_eq!([spell("F", Mode::Major, "N"), spell("F", Mode::Major, "o7/V")], ["Gb", "Bdim7"]);
+}

@@ -9,6 +9,9 @@
 //! 4. **Surface.** Motifs made up for this one tune fill in the skeleton, and are varied, turned over, broken up and
 //!    carried through sequences. Every small note has to be reached and left properly.
 //!
+//! Opera works differently. There a tune is a drama, and tension rules everything at once: every phrase has a mood, such
+//! as a hush, a surge or a peak, which says how high, how loud and how busy it is, and whether it ends in silence.
+//!
 //! An upbeat leads into the first bar and, by way of first and second endings, into every repeat.
 //!
 //! No bar comes from an existing tune. The real tunes in `styles/real` only serve the tests, to show that.
@@ -21,9 +24,9 @@ use crate::{
     fingering::{Hand, awkwardness, finger},
     instrument::{self, Instrument},
     sketch::{Brief, Dance, Rng, name_a_tune},
-    theory::{Chord, Key, Mode, name_of_fifth},
+    theory::{Chord, Key, Mode, fifth_of_name, name_of_fifth},
     time::{self, Q, whole},
-    tune::{ChordAt, Note, Origin, Section, Tune},
+    tune::{ChordAt, Dynamic, Loudness, Note, Origin, Section, Tune},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -34,6 +37,7 @@ pub enum Style {
     Plain,
     Folk,
     Baroque,
+    Opera,
 }
 
 /// How many versions of a tune are written to keep one, and how much it counts that it lies well on the instrument.
@@ -46,11 +50,33 @@ const UNDER_THE_HAND: f64 = 3.0;
 struct Rules {
     /// The fifth is always major in a minor key, and leading notes are raised. Folk tunes keep the plain scale.
     strict: bool,
-    /// Shapes for a beat: `1` is a step up, `c1` the next note of the chord, `p` a low note to swing against.
+    /// Shapes for a beat: `1` is a step up, `c1` the next note of the chord, `p` a low note to swing against, and `=`
+    /// the main note again.
     gestures: Vec<(String, f64)>,
     dances: HashMap<String, DanceRules>,
     forms: HashMap<String, Vec<Vec<PartRules>>>,
     schemas: Vec<Schema>,
+    /// What a phrase can be in a drama. Only opera has these.
+    #[serde(default)]
+    moods: HashMap<String, Mood>,
+}
+
+/// The part a phrase plays in the tension. Each pair is its start and its end.
+#[derive(Deserialize)]
+struct Mood {
+    /// From 0 for the lowest note in reach to 1 for the highest.
+    height: (f64, f64),
+    /// From 0 for a whisper to 5 for full force.
+    loud: (f64, f64),
+    /// How busy it is, as in the rhythms of the dances.
+    pulse: (f64, f64),
+    /// It ends in silence.
+    #[serde(default)]
+    breath: bool,
+    /// Its motif is broken up towards the end, so that it seems to hurry.
+    #[serde(default)]
+    presses: bool,
+    gestures: Vec<(String, f64)>,
 }
 
 #[derive(Deserialize)]
@@ -78,14 +104,18 @@ struct DanceRules {
 struct PartRules {
     times: usize,
     /// The middle of the line, in steps above home, and how much higher the part goes before it returns there.
+    #[serde(default)]
     height: f64,
+    #[serde(default)]
     lift: f64,
     /// Tension at its start and at its peak.
+    #[serde(default)]
     shade: (f64, f64),
     /// Bars one by one, as `chord:motif`.
     #[serde(default)]
     bars: Vec<String>,
-    /// Or phrases, as `role key motifs`, with one motif for each bar.
+    /// Or phrases, as `role key motifs`, with one motif for each bar. In opera a mood follows. `c` and `h` close, and
+    /// `o` is one long note.
     #[serde(default)]
     phrases: Vec<String>,
 }
@@ -108,10 +138,12 @@ struct Schema {
 fn rules(style: Style) -> Option<&'static Rules> {
     static FOLK: OnceLock<Rules> = OnceLock::new();
     static BAROQUE: OnceLock<Rules> = OnceLock::new();
+    static OPERA: OnceLock<Rules> = OnceLock::new();
     let (cell, text) = match style {
         Style::Plain => return None,
         Style::Folk => (&FOLK, include_str!("../styles/folk.json")),
         Style::Baroque => (&BAROQUE, include_str!("../styles/baroque.json")),
+        Style::Opera => (&OPERA, include_str!("../styles/opera.json")),
     };
     Some(cell.get_or_init(|| serde_json::from_str(text).expect("the rules of a style are valid")))
 }
@@ -154,9 +186,19 @@ struct Harmony {
     /// Major whatever the scale says, because it leads to the chord a fifth below.
     dominant: bool,
     seventh: bool,
+    colour: Colour,
 }
 
-const HOME: Harmony = Harmony { root: 0, dominant: false, seventh: false };
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Colour {
+    Plain,
+    /// The major chord a half step above home, `N`: a shadow over the way to the fifth.
+    Neapolitan,
+    /// A chord of small thirds that belongs nowhere, a half step below home, `o7`, or below the fifth, `o7/V`.
+    Diminished,
+}
+
+const HOME: Harmony = Harmony { root: 0, dominant: false, seventh: false, colour: Colour::Plain };
 
 impl Harmony {
     fn plain(root: i32) -> Harmony {
@@ -166,14 +208,26 @@ impl Harmony {
     fn read(text: &str) -> Harmony {
         let numeral = |t: &str| ["i", "ii", "iii", "iv", "v", "vi", "vii"].iter().position(|n| t.eq_ignore_ascii_case(n)).map(|n| n as i32);
         if let Some(to) = text.strip_prefix("V/").and_then(numeral) {
-            return Harmony { root: (to + 4) % 7, dominant: true, seventh: true };
+            return Harmony { root: (to + 4) % 7, dominant: true, seventh: true, ..HOME };
+        }
+        match text {
+            "N" => return Harmony { root: 1, colour: Colour::Neapolitan, ..HOME },
+            "o7" => return Harmony { root: 6, colour: Colour::Diminished, ..HOME },
+            "o7/V" => return Harmony { root: 3, colour: Colour::Diminished, ..HOME },
+            _ => {}
         }
         let (name, seventh) = text.strip_suffix('7').map_or((text, false), |t| (t, true));
         let root = numeral(name).unwrap_or_else(|| panic!("\"{text}\" isn't a chord in the rules of a style"));
-        Harmony { root, dominant: false, seventh }
+        Harmony { root, seventh, ..HOME }
     }
 
     fn symbol(&self, area: &Area, strict: bool) -> String {
+        let home = fifth_of_name(&area.key.tonic).unwrap_or(0);
+        match self.colour {
+            Colour::Neapolitan => return name_of_fifth(home - 5),
+            Colour::Diminished => return format!("{}dim7", name_of_fifth(home + if self.root == 6 { 5 } else { 6 })),
+            Colour::Plain => {}
+        }
         let triad = area.key.triad(self.root);
         if self.dominant || (strict && self.root == 4) {
             let root = triad.trim_end_matches("dim").trim_end_matches('m');
@@ -266,6 +320,18 @@ struct Bar {
     /// It ends a phrase on a long note: on the home note of its area, or on any note of its chord.
     closes: bool,
     rests_at_home: bool,
+    /// How much of its end is silent.
+    silence: Q,
+    drama: Option<Drama>,
+}
+
+/// What the mood of its phrase makes of a bar.
+#[derive(Clone)]
+struct Drama {
+    mood: String,
+    pulse: f64,
+    /// How loud the phrase starts and ends, if this is its first bar.
+    loud: Option<(f64, f64)>,
 }
 
 struct Planner<'a> {
@@ -368,7 +434,13 @@ impl Planner<'_> {
             r => 0.3 + r,
         };
         self.peak = 0.4 + 0.4 * rng.unit();
-        if part.phrases.is_empty() {
+        if !self.rules.moods.is_empty() {
+            let text = self.layout(&part.phrases).to_string();
+            for phrase in text.split(',') {
+                let words: Vec<&str> = phrase.split_whitespace().collect();
+                self.moment(words[0], self.area(words[1], goal), &words[2].chars().collect::<Vec<_>>(), words[3], part, rng);
+            }
+        } else if part.phrases.is_empty() {
             let text = self.layout(&part.bars).to_string();
             let bars: Vec<&str> = text.split_whitespace().collect();
             let path = self.waves(part.height, lift, bars.len(), rng);
@@ -382,12 +454,7 @@ impl Planner<'_> {
                 .split(',')
                 .map(|phrase| {
                     let words: Vec<&str> = phrase.split_whitespace().collect();
-                    let area = match words[1] {
-                        "G" => goal,
-                        "R" => if self.home.mode == Mode::Major { 5 } else { 3 },
-                        _ => 0,
-                    };
-                    (words[0], area, words[2].chars().collect())
+                    (words[0], self.area(words[1], goal), words[2].chars().collect())
                 })
                 .collect();
             let count = phrases.iter().map(|p| p.2.len()).sum();
@@ -400,6 +467,49 @@ impl Planner<'_> {
         let last = self.bars.len() - 1;
         self.bars[last].closes = true;
         self.bars[last].rests_at_home = self.bars[last].stages.last().is_some_and(|s| s.harmony.root == 0);
+    }
+
+    /// The key a phrase is in, as steps above home.
+    fn area(&self, name: &str, goal: i32) -> i32 {
+        match name {
+            "G" => goal,
+            "R" => if self.home.mode == Mode::Major { 5 } else { 3 },
+            _ => 0,
+        }
+    }
+
+    /// A phrase of a drama: a pattern like any other, but everything about it obeys its mood.
+    fn moment(&mut self, role: &str, to: i32, motifs: &[char], mood: &str, part: &PartRules, rng: &mut Rng) {
+        let first = self.bars.len();
+        self.phrase(role, to, motifs, part, &vec![0.0; motifs.len() + 1], first, rng);
+        let rules = &self.rules.moods[mood];
+        let count = motifs.len() as f64;
+        // The more drama, the wider apart everything lies.
+        let apart = |value: f64, middle: f64, reach: f64| middle + (value - middle) * reach;
+        let height = |along: f64| apart(rules.height.0 + (rules.height.1 - rules.height.0) * along, 0.5, 0.65 + 0.4 * self.contrast).clamp(0.02, 1.0);
+        let loud = |value: f64| apart(value, 2.5, 0.5 + 0.7 * self.contrast);
+        // Within a phrase the line still sways, more in some than in others.
+        let sway = if rules.breath { 0.02 } else { 0.03 + 0.05 * rng.unit() } * if rng.unit() < 0.5 { -1.0 } else { 1.0 };
+        let beat = if self.dance.metre.1 == 8 { Q::new(3, 2) } else { whole(1) };
+        for (b, motif) in motifs.iter().enumerate() {
+            let (from, till) = (b as f64 / count, (b + 1) as f64 / count);
+            let swayed = if b % 2 == 0 { sway } else { -sway };
+            let bar = &mut self.bars[first + b];
+            bar.height = (height(from) + if b == 0 { 0.0 } else { -swayed }, height(till) + if b + 1 == motifs.len() { 0.0 } else { swayed });
+            bar.shade = 0.4;
+            bar.drama = Some(Drama {
+                mood: mood.into(),
+                pulse: rules.pulse.0 + (rules.pulse.1 - rules.pulse.0) * if motifs.len() > 1 { b as f64 / (count - 1.0) } else { 0.0 },
+                loud: (b == 0).then(|| (loud(rules.loud.0), loud(rules.loud.1))),
+            });
+            if let (true, Make::Invent { broken, .. }) = (rules.presses && b >= 2 && 2 * b >= motifs.len(), &mut bar.make) {
+                *broken = true;
+            }
+            if rules.breath && b + 1 == motifs.len() {
+                bar.silence = if *motif == 'o' { self.length / 2 } else { beat };
+                bar.closes = true;
+            }
+        }
     }
 
     #[expect(clippy::too_many_arguments)]
@@ -534,7 +644,7 @@ impl Planner<'_> {
         let letter = letter.to_ascii_lowercase();
         let closes = letter == 'c' || (letter == 'h' && rng.unit() < 0.6);
         let make = Make::Invent { motif: letter, flip, broken: motif.contains('/') };
-        self.bars.push(Bar { area, stages, make, shade, height, closes, rests_at_home: letter == 'c' });
+        self.bars.push(Bar { area, stages, make, shade, height, closes, rests_at_home: letter == 'c', silence: whole(0), drama: None });
     }
 }
 
@@ -566,15 +676,20 @@ struct Inventor<'a> {
     /// Rhythms and shapes already in the tune. A tune is made of few rhythms and different shapes.
     rhythms: Vec<String>,
     shapes: Vec<String>,
+    /// The mood of the bar at hand.
+    drama: Option<Drama>,
 }
 
 impl Inventor<'_> {
     fn beat(&mut self, length: Q, shade: f64, low: bool, rng: &mut Rng) -> Beat {
-        let wanted = 0.2 + 0.65 * self.busy + 0.4 * self.contrast * (shade - 0.5);
+        let wanted = match &self.drama {
+            Some(drama) => drama.pulse + 0.5 * (self.busy - 0.5),
+            None => 0.2 + 0.65 * self.busy + 0.4 * self.contrast * (shade - 0.5),
+        };
         let cells: Vec<&(String, f64, f64)> = self.dance.cells.iter().filter(|c| lengths(&c.0).iter().sum::<Q>() == length).collect();
         let (rhythm, ..) = weighted(rng, &cells, |(text, weight, busy)| {
-            let far = (busy - wanted) / 0.3;
-            weight * ((-far * far).exp() + 0.01) * if self.rhythms.contains(text) { 2.0 } else { 1.0 }
+            let far = (busy - wanted) / if self.drama.is_some() { 0.16 } else { 0.3 };
+            weight * ((-far * far).exp() + if self.drama.is_some() { 1e-6 } else { 0.01 }) * if self.rhythms.contains(text) { 2.0 } else { 1.0 }
         });
         self.rhythms.push(rhythm.clone());
         let rhythm = lengths(rhythm);
@@ -583,7 +698,10 @@ impl Inventor<'_> {
     }
 
     fn shape(&mut self, notes: usize, rng: &mut Rng) -> String {
-        let all = self.dance.gestures.as_ref().unwrap_or(&self.rules.gestures);
+        let all = match &self.drama {
+            Some(drama) => &self.rules.moods[&drama.mood].gestures,
+            None => self.dance.gestures.as_ref().unwrap_or(&self.rules.gestures),
+        };
         let fitting: Vec<&(String, f64)> = all.iter().filter(|g| g.0.split(' ').count() == notes).collect();
         if fitting.is_empty() {
             // Longer groups than the rules have shapes for run on by step.
@@ -612,6 +730,11 @@ impl Inventor<'_> {
 
     /// The beats of one bar: its motif as it is now, bent to what the bar needs.
     fn beats(&mut self, bar: &Bar, flip: bool, letter: char, broken: bool, metre: (u32, u32), rng: &mut Rng) -> Vec<Beat> {
+        self.drama.clone_from(&bar.drama);
+        if letter == 'o' {
+            let length = Q::new(i64::from(metre.0) * 4, i64::from(metre.1));
+            return vec![Beat { length, rhythm: vec![length], gesture: "0".into(), low: false }];
+        }
         let mut beats = self.motif(letter, bar.shade, rng);
         if broken {
             // Only its beginning, over and over: a motif is broken up to press on.
@@ -652,7 +775,7 @@ impl Inventor<'_> {
 
 fn turned_over(gesture: &str) -> String {
     let turn = |t: &str| match t {
-        "0" | "p" => t.to_string(),
+        "0" | "p" | "=" => t.to_string(),
         _ => {
             let (chord, n) = t.strip_prefix('c').map_or(("", t), |n| ("c", n));
             format!("{chord}{}", n.strip_prefix('-').map_or_else(|| format!("-{n}"), String::from))
@@ -831,11 +954,13 @@ fn fill(slot: &Slot, bar: &Bar, head: i32, before: Option<i32>, next: Option<i32
             let aim = match token.strip_prefix('c') {
                 Some(n) => stage.along(head, n.parse().unwrap_or(0)),
                 None if token == "p" => pedal,
+                None if token == "=" => head,
                 None => head + token.parse::<i32>().unwrap_or(0),
             };
             reach.turned_back(aim, stage)
         })
         .collect();
+    let again: Vec<bool> = slot.beat.gesture.split(' ').map(|token| token == "=").collect();
     let inner = aims.len() - 1;
     let luck: Vec<f64> = (0..inner * 3).map(|_| rng.unit() * 0.25).collect();
     let mut best: Option<(f64, Vec<i32>)> = None;
@@ -847,6 +972,7 @@ fn fill(slot: &Slot, bar: &Bar, head: i32, before: Option<i32>, next: Option<i32
             let off = (code % 3) as i32 - 1;
             code /= 3;
             steps.push(aims[n + 1] + off);
+            cost += if off != 0 && again[n + 1] { 50.0 } else { 0.0 };
             cost += 0.5 * f64::from(off.abs()) + luck[n * 3 + (off + 1) as usize];
         }
         let line: Vec<i32> = before.into_iter().chain(steps.iter().copied()).chain(next).collect();
@@ -904,7 +1030,7 @@ pub fn compose(brief: &Brief) -> Option<Tune> {
     let mut rng = Rng::new(brief.seed);
     let on = brief.instrument.as_deref().and_then(|id| instrument::find(id).ok());
     let versions = (0..VERSIONS).filter_map(|_| version(brief, rules, dance, on, &mut rng));
-    let (_, sections, melody, chords) = versions.min_by(|a, b| a.0.total_cmp(&b.0))?;
+    let (_, sections, melody, chords, dynamics) = versions.min_by(|a, b| a.0.total_cmp(&b.0))?;
     let (beast, title) = name_a_tune(&mut rng, &dance.name);
     Some(Tune {
         id: String::new(),
@@ -918,16 +1044,17 @@ pub fn compose(brief: &Brief) -> Option<Tune> {
         melody,
         harmony: vec![],
         chords,
+        dynamics,
         updated: 0,
     })
 }
 
-type Written = (f64, Vec<Section>, Vec<Note>, Vec<ChordAt>);
+type Written = (f64, Vec<Section>, Vec<Note>, Vec<ChordAt>, Vec<Dynamic>);
 
 fn version(brief: &Brief, rules: &Rules, dance: &DanceRules, on: Option<&Instrument>, rng: &mut Rng) -> Option<Written> {
     let contrast = brief.contrast.clamp(0.0, 1.0);
     let length = Q::new(i64::from(dance.metre.0) * 4, i64::from(dance.metre.1));
-    let (sections, bars) = plan(brief, rules, dance, contrast, length, rng);
+    let (sections, mut bars) = plan(brief, rules, dance, contrast, length, rng);
     let avoid = left_out(brief, rules, rng);
     let (often, rhythms) = &dance.upbeat;
     let upbeat = (rng.unit() < *often).then(|| lengths(&weighted(rng, rhythms, |r| r.1).0));
@@ -935,12 +1062,20 @@ fn version(brief: &Brief, rules: &Rules, dance: &DanceRules, on: Option<&Instrum
     // Some tunes are calmer than others.
     let busy = (brief.busy + 0.3 * (rng.unit() - 0.5)).clamp(0.0, 1.0);
     let slots = lay_out(&bars, rules, dance, busy, contrast, closes_early, rng);
-    let two_voices = slots.iter().any(|s| s.beat.low);
+    // A drama needs its low notes as much as a tune in two voices does.
+    let drama = !rules.moods.is_empty();
+    let two_voices = drama || slots.iter().any(|s| s.beat.low);
     // Without an instrument, a guitar's or octave mandolin's middle will do. `fit` moves it for the others.
     let mut reach = match on {
         Some(i) => Reach::of(i, &brief.key, two_voices, avoid),
         None => Reach { low: -28, high: 28, octave: 0, avoid },
     };
+    if drama {
+        let (low, high) = if on.is_some() { (f64::from(reach.low), f64::from(reach.high)) } else { (-6.0, 10.0) };
+        for bar in &mut bars {
+            bar.height = (low + (high - low) * bar.height.0, low + (high - low) * bar.height.1);
+        }
+    }
     let heads = skeleton(&slots, &bars, length, &reach, rng)?;
 
     // The surface, in order, because each beat has to follow from the last note before it.
@@ -964,7 +1099,7 @@ fn version(brief: &Brief, rules: &Rules, dance: &DanceRules, on: Option<&Instrum
     melody.iter_mut().for_each(|n| n.pitch += reach.octave);
     let all = lines.iter().map(Vec::len).sum::<usize>().max(1) as f64;
     let beyond = lines.iter().flatten().filter(|s| reach.beyond(**s) > 0.0).count() as f64 / all;
-    let cost = 12.0 * beyond + dullness(&slots, &melody, bars.len(), length) + on.map_or(0.0, |i| UNDER_THE_HAND * trouble(&melody, i));
+    let cost = 12.0 * beyond + if drama { staging(&bars, &melody, length) } else { dullness(&slots, &melody, bars.len(), length) } + on.map_or(0.0, |i| UNDER_THE_HAND * trouble(&melody, i));
     let first_steps: Vec<i32> = sections
         .iter()
         .scan(0, |start, s| Some(std::mem::replace(start, *start + s.bars)))
@@ -972,7 +1107,7 @@ fn version(brief: &Brief, rules: &Rules, dance: &DanceRules, on: Option<&Instrum
         .collect();
     let upbeats = upbeat.map(|rhythm| lead_ins(&rhythm, &first_steps, &melody, &sections, length, &brief.key, rules.strict, &reach, rng));
     let (sections, melody, chords) = bind(sections, &melody, &bars, upbeats.as_deref(), length);
-    Some((cost, sections, melody, chords))
+    Some((cost, sections, melody, chords, dynamics(&bars, length)))
 }
 
 fn plan(brief: &Brief, rules: &Rules, dance: &DanceRules, contrast: f64, length: Q, rng: &mut Rng) -> (Vec<Section>, Vec<Bar>) {
@@ -1007,7 +1142,7 @@ fn left_out(brief: &Brief, rules: &Rules, rng: &mut Rng) -> Vec<i32> {
 
 /// Divides every bar into beats and gives each its rhythm and gesture.
 fn lay_out(bars: &[Bar], rules: &Rules, dance: &DanceRules, busy: f64, contrast: f64, closes_early: bool, rng: &mut Rng) -> Vec<Slot> {
-    let mut inventor = Inventor { rules, dance, busy, contrast, closes_early, motifs: HashMap::new(), rhythms: vec![], shapes: vec![] };
+    let mut inventor = Inventor { rules, dance, busy, contrast, closes_early, motifs: HashMap::new(), rhythms: vec![], shapes: vec![], drama: None };
     let mut slots: Vec<Slot> = Vec::new();
     let mut starts: Vec<usize> = Vec::new();
     // Where each motif was first heard.
@@ -1058,6 +1193,35 @@ fn lay_out(bars: &[Bar], rules: &Rules, dance: &DanceRules, busy: f64, contrast:
         }
     }
     slots
+}
+
+/// The marks for loud and quiet that the moods ask for.
+fn dynamics(bars: &[Bar], length: Q) -> Vec<Dynamic> {
+    let mark = |level: f64| Loudness::ALL[level.round().clamp(0.0, 5.0) as usize];
+    let mut marks: Vec<Dynamic> = Vec::new();
+    for (b, bar) in bars.iter().enumerate() {
+        let Some((from, till)) = bar.drama.as_ref().and_then(|d| d.loud) else { continue };
+        let (from, till) = (mark(from), mark(till));
+        let to = (from != till).then_some(till);
+        // The same as before needs no new mark.
+        if to.is_some() || marks.last().is_none_or(|m| m.to.is_some() || m.mark != from) {
+            marks.push(Dynamic { at: length * whole(b as i64), mark: from, to });
+        }
+    }
+    marks
+}
+
+/// How far a drama falls short of its plan: the peak has to be the highest place, and the hush far below it.
+fn staging(bars: &[Bar], melody: &[Note], length: Q) -> f64 {
+    let within = |moods: &[&str]| -> Vec<i32> {
+        let of = |n: &&Note| bars[(n.at / length).to_integer() as usize].drama.as_ref().is_some_and(|d| moods.contains(&d.mood.as_str()));
+        melody.iter().filter(of).map(|n| n.pitch).collect()
+    };
+    let middle = |pitches: &[i32]| f64::from(pitches.iter().sum::<i32>()) / pitches.len().max(1) as f64;
+    let (peak, quiet) = (within(&["peak"]), within(&["hush", "plunge", "doubt"]));
+    let top = melody.iter().map(|n| n.pitch).max().unwrap_or(0);
+    let leaps = melody.windows(2).filter(|w| (w[1].pitch - w[0].pitch).abs() > 9).count() as f64 / melody.len() as f64;
+    0.4 * f64::from(top - peak.iter().max().copied().unwrap_or(top)) + 0.15 * (12.0 - middle(&peak) + middle(&quiet)).max(0.0) + 5.0 * (leaps - 0.04).max(0.0)
 }
 
 /// What makes a line dull or restless, for choosing between versions.
@@ -1224,15 +1388,20 @@ fn bind(sections: Vec<Section>, melody: &[Note], bars: &[Bar], upbeats: Option<&
         written += 1;
         let end = length - up.map_or(whole(0), |u| u.iter().map(|n| n.0).sum());
         if let Some(from) = from {
+            let end = end - bars[from].silence;
             let bar_start = length * whole(from as i64);
             for n in melody.iter().filter(|n| n.at >= bar_start && n.at < bar_start + end) {
                 let at = n.at - bar_start;
                 out.1.push(Note { at: start + at, dur: n.dur.min(end - at), pitch: n.pitch });
             }
             for (i, stage) in bars[from].stages.iter().enumerate() {
-                let dur = bars[from].stages.get(i + 1).map_or(length, |s| s.at) - stage.at;
+                let until = bars[from].stages.get(i + 1).map_or(length, |s| s.at).min(length - bars[from].silence);
+                if until <= stage.at {
+                    continue;
+                }
+                let dur = until - stage.at;
                 match out.2.last_mut() {
-                    Some(held) if held.symbol == stage.symbol && !(fresh && i == 0) => held.dur += dur,
+                    Some(held) if held.symbol == stage.symbol && held.end() == start + stage.at && !(fresh && i == 0) => held.dur += dur,
                     _ => out.2.push(ChordAt { at: start + stage.at, dur, symbol: stage.symbol.clone() }),
                 }
             }

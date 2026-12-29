@@ -46,6 +46,13 @@ pub fn render(tune: &Tune, instrument: &Instrument, places: &[Fingered], under: 
         }
     };
 
+    // A whisper is about a fifth as strong as full force. A tune without marks is played evenly.
+    let loud = |at: Q| tune.loudness(played.written(at, bar)).map_or(1.0, |level| 0.19 * 5.2f64.powf(level)) as f32;
+    let hush_after = |at: Q| {
+        let on_paper = played.written(at, bar);
+        tune.hush_after(on_paper).map(|quiet| at + quiet - on_paper)
+    };
+
     match stem {
         Stem::Melody => {
             let low = fuller::unfold(under, tune);
@@ -55,7 +62,7 @@ pub fn render(tune: &Tune, instrument: &Instrument, places: &[Fingered], under: 
                     start: (seconds(n.at) - 0.012).max(0.0),
                     seconds: to_f64(n.dur) * per_quarter,
                     frequency: frequency(n.pitch),
-                    strength: accent(n.at) * 0.62,
+                    strength: accent(n.at) * 0.62 * loud(n.at),
                 };
                 synth::pluck(&mut out, &instrument.voice, &note, &mut rng);
             }
@@ -69,11 +76,13 @@ pub fn render(tune: &Tune, instrument: &Instrument, places: &[Fingered], under: 
                 } else {
                     n.end().min(needed)
                 };
+                // Where even the chords stop, the hand silences the strings.
+                let until = hush_after(n.at).map_or(until, |quiet| until.min(quiet.max(n.end())));
                 let note = Pluck {
                     start: seconds(n.at),
                     seconds: to_f64(until - n.at) * per_quarter,
                     frequency: frequency(n.pitch),
-                    strength: accent(n.at),
+                    strength: accent(n.at) * loud(n.at),
                 };
                 synth::pluck(&mut out, &instrument.voice, &note, &mut rng);
             }
@@ -86,7 +95,7 @@ pub fn render(tune: &Tune, instrument: &Instrument, places: &[Fingered], under: 
                     start: seconds(n.at),
                     seconds: to_f64(n.dur) * per_quarter,
                     frequency: frequency(n.pitch),
-                    strength: accent(n.at) * 0.8,
+                    strength: accent(n.at) * 0.8 * loud(n.at),
                 };
                 synth::pluck(&mut out, &instrument.voice, &note, &mut rng);
             }
@@ -100,7 +109,7 @@ pub fn render(tune: &Tune, instrument: &Instrument, places: &[Fingered], under: 
                     start: seconds(strum.at) + strum.delay,
                     seconds: to_f64(strum.dur) * per_quarter,
                     frequency: frequency(strum.pitch),
-                    strength: strum.strength,
+                    strength: strum.strength * loud(strum.at),
                 };
                 synth::pluck(&mut out, &guitar.voice, &note, &mut rng);
             }

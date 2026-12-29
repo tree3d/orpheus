@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { signatureOf } from '~/utils/words'
 import { playedRange } from '~/utils/range'
 import { rowsOf } from '~/composables/useBars'
-import { fromTicks, toNumber, toTicks } from '~/utils/time'
+import { fromTicks, loudness, toNumber, toTicks } from '~/utils/time'
 
 describe('time', () => {
   it('goes to ticks and back without loss', () => {
     for (const time of ['0', '1', '3/2', '1/3', '7/12', '1/96']) expect(fromTicks(toTicks(time))).toBe(time)
     expect(toNumber('3/2')).toBe(1.5)
+  })
+  it('swells from one mark to the next, and drops at once where the mark says so', () => {
+    const tune = { metre: [4, 4] as [number, number], sections: [{ name: 'A', bars: 3, times: 1, endings: 0 }] }
+    const loud = loudness({ ...tune, dynamics: [{ at: '0', mark: 'pp', to: 'ff' }, { at: '8', mark: 'pp' }] })
+    expect([0, 4, 8, 11].map(loud)).toEqual([0, 0.5, 0, 0])
+    expect(loudness(tune)(5)).toBe(1)
   })
 })
 

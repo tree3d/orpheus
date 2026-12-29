@@ -166,6 +166,7 @@ function sectionOf(row: number[]) {
               >{{ tile.held ? '' : tile.fret }}</span
             >
           </div>
+          <BarLoudness v-if="room.tune.dynamics" class="loudness" :bar="room.bars[bar]!" :place="(at) => (at / room.playing.bar_length) * 100" />
           <div v-if="best" class="laid" :title="`Clean at ${best[bar] ?? 0}% of full tempo`">
             <i :style="{ width: `${best[bar] ?? 0}%` }" />
           </div>
@@ -358,6 +359,11 @@ function sectionOf(row: number[]) {
 .lit {
   background: #fff;
   background-image: none;
+}
+
+.loudness {
+  margin: 4px 4px 0 10px;
+  color: var(--gold);
 }
 
 .laid {

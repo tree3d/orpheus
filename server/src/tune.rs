@@ -35,6 +35,9 @@ pub struct Tune {
     pub harmony: Vec<Note>,
     #[serde(default)]
     pub chords: Vec<ChordAt>,
+    /// How loud to play, from each of these moments on. Empty for a tune that is played evenly.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dynamics: Vec<Dynamic>,
     /// Milliseconds since 1970, set by the library.
     #[serde(default)]
     pub updated: u64,
@@ -97,6 +100,41 @@ impl ChordAt {
     }
 }
 
+/// The marks that players know, from a whisper to full force.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Loudness {
+    Pp,
+    P,
+    Mp,
+    Mf,
+    F,
+    Ff,
+}
+
+impl Loudness {
+    pub const ALL: [Loudness; 6] = [Loudness::Pp, Loudness::P, Loudness::Mp, Loudness::Mf, Loudness::F, Loudness::Ff];
+
+    pub fn mark(self) -> &'static str {
+        ["pp", "p", "mp", "mf", "f", "ff"][self as usize]
+    }
+
+    /// From 0 for a whisper to 1 for full force.
+    fn level(self) -> f64 {
+        f64::from(self as u8) / 5.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Dynamic {
+    #[serde(with = "time")]
+    pub at: Q,
+    pub mark: Loudness,
+    /// Where it swells or fades to by the next mark.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Loudness>,
+}
+
 /// The tune in playing order.
 pub struct Unfolded {
     /// For each bar played, the written bar it comes from.
@@ -107,7 +145,31 @@ pub struct Unfolded {
     pub chords: Vec<ChordAt>,
 }
 
+impl Unfolded {
+    /// The moment on paper that is being played at a moment of the performance.
+    pub fn written(&self, at: Q, bar: Q) -> Q {
+        let number = (at / bar).to_integer().max(0);
+        self.bars.get(number as usize).map_or(at, |written| at + bar * whole(*written as i64 - number))
+    }
+}
+
 impl Tune {
+    /// How loud a written moment is, from 0 to 1, if the tune says so.
+    pub fn loudness(&self, at: Q) -> Option<f64> {
+        let now = self.dynamics.iter().rposition(|d| d.at <= at)?;
+        let Dynamic { at: from, mark, to } = self.dynamics[now];
+        let until = self.dynamics.get(now + 1).map_or(self.length(), |d| d.at);
+        let along = if until > from { time::to_f64((at - from) / (until - from)).min(1.0) } else { 0.0 };
+        Some(mark.level() + to.map_or(0.0, |to| (to.level() - mark.level()) * along))
+    }
+
+    /// When the next silence starts in which even the chords stop.
+    pub fn hush_after(&self, at: Q) -> Option<Q> {
+        let now = self.chords.iter().position(|c| c.end() > at)?;
+        let gap = self.chords[now..].windows(2).find(|w| w[0].end() < w[1].at).map(|w| w[0].end());
+        gap.filter(|g| *g > at)
+    }
+
     pub fn bar_length(&self) -> Q {
         Q::new(i64::from(self.metre.0) * 4, i64::from(self.metre.1))
     }
@@ -162,6 +224,9 @@ impl Tune {
                 free_from = n.end();
             }
         }
+        // Marks past the end are left alone: the bars they belong to may come back.
+        check(self.dynamics.windows(2).all(|w| w[0].at < w[1].at), "The marks for loud and quiet are out of order.")?;
+        check(self.dynamics.iter().all(|d| d.at >= whole(0) && on_grid(d.at)), "One mark for loud or quiet is out of place.")?;
         let mut free_from = whole(0);
         for c in &self.chords {
             check(c.at >= free_from && c.dur > whole(0) && c.end() <= end, "The chords overlap or run off the end.")?;
@@ -240,6 +305,7 @@ pub mod tests {
             melody: melody.collect(),
             harmony: vec![],
             chords: vec![ChordAt { at: whole(0), dur: whole(12), symbol: "Am".into() }],
+            dynamics: vec![],
             updated: 0,
         }
     }

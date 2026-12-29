@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The shape of a tune at a glance: every note a tile, high notes high.
-import { toNumber, barCount } from '~/utils/time'
+// The shape of a tune at a glance: every note a tile, high notes high, and quiet notes dim.
+import { toNumber, barCount, loudness } from '~/utils/time'
 import type { Tune } from '~/utils/types'
 
 const props = defineProps<{ tune: Tune }>()
@@ -14,7 +14,9 @@ const notes = computed(() => {
   const row = HEIGHT / Math.max(high - low + 1, 12)
   const tonic = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[props.tune.key.tonic[0]!]!
   const shift = props.tune.key.tonic.endsWith('#') ? 1 : props.tune.key.tonic.endsWith('b') ? -1 : 0
+  const loud = loudness(props.tune)
   return props.tune.melody.map((n) => ({
+    light: 0.38 + 0.62 * loud(toNumber(n.at)),
     x: toNumber(n.at),
     width: toNumber(n.dur),
     y: (high - n.pitch) * row,
@@ -35,6 +37,7 @@ const notes = computed(() => {
       :width="Math.max(n.width - 0.08, 0.05)"
       :height="n.height - 1.2"
       :class="{ home: n.home }"
+      :opacity="n.light"
     />
   </svg>
 </template>

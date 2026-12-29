@@ -8,8 +8,8 @@ use crate::{
     fuller::Under,
     instrument::Instrument,
     theory::Spelled,
-    time::{Q, floor_to, q, whole},
-    tune::Tune,
+    time::{Q, floor_to, q, to_f64, whole},
+    tune::{Dynamic, Loudness, Tune},
 };
 
 #[derive(Debug, Serialize)]
@@ -25,6 +25,27 @@ pub struct Bar {
     /// The lower voice, if there is one in this bar.
     pub under: Vec<UnderEvent>,
     pub chords: Vec<BarChord>,
+    /// Marks for loud and quiet.
+    pub dynamics: Vec<BarDynamic>,
+    /// The parts of the bar that swell or fade.
+    pub swells: Vec<Swell>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BarDynamic {
+    /// Quarter notes from the start of the bar.
+    pub at: f64,
+    pub mark: Loudness,
+    pub to: Option<Loudness>,
+}
+
+/// A piece of a hairpin. One that runs over several bars has a piece in each.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Swell {
+    pub from: f64,
+    pub to: f64,
+    /// How far the hairpin is open at either end, from 0 to 1.
+    pub open: (f64, f64),
 }
 
 #[derive(Debug, Serialize)]
@@ -173,11 +194,32 @@ pub fn engrave(tune: &Tune, instrument: &Instrument, places: &[Fingered], under:
                 ending,
                 events: bar_events(tune, instrument, places, start, beat, compound),
                 under: bar_under(tune, instrument, under, start, beat, compound),
-                chords: chords.map(|c| BarChord { at: crate::time::to_f64(c.at - start), symbol: c.symbol.clone() }).collect(),
+                chords: chords.map(|c| BarChord { at: to_f64(c.at - start), symbol: c.symbol.clone() }).collect(),
+                dynamics: tune
+                    .dynamics
+                    .iter()
+                    .filter(|d| d.at >= start && d.at < start + length)
+                    .map(|d| BarDynamic { at: to_f64(d.at - start), mark: d.mark, to: d.to })
+                    .collect(),
+                swells: swells(tune, start, start + length),
             });
         }
     }
     bars
+}
+
+fn swells(tune: &Tune, start: Q, end: Q) -> Vec<Swell> {
+    let piece = |(i, d): (usize, &Dynamic)| {
+        let to = d.to.filter(|to| *to != d.mark)?;
+        let until = tune.dynamics.get(i + 1).map_or(tune.length(), |next| next.at);
+        let (from, till) = (d.at.max(start), until.min(end));
+        let open = |at: Q| {
+            let along = to_f64((at - d.at) / (until - d.at));
+            if to > d.mark { along } else { 1.0 - along }
+        };
+        (from < till).then(|| Swell { from: to_f64(from - start), to: to_f64(till - start), open: (open(from), open(till)) })
+    };
+    tune.dynamics.iter().enumerate().filter_map(piece).collect()
 }
 
 fn bar_events(tune: &Tune, instrument: &Instrument, places: &[Fingered], start: Q, beat: Q, compound: bool) -> Vec<Event> {

@@ -23,13 +23,21 @@ const BAROQUE_DANCES = [
   { id: 'bourree', name: 'Bourrée', feel: 'Quick: long, short, short', beats: [1, 0, 0, 1, 0, 0] },
   { id: 'jig', name: 'Gigue', feel: 'Leaping, in threes', beats: [1, 0, 0, 1, 0, 0] },
 ]
+const SCENES = [
+  { id: 'aria', name: 'Aria', feel: 'Slow, singing', beats: [1, 0, 0, 0] },
+  { id: 'lament', name: 'Lament', feel: 'Slow, over a falling bass', beats: [1, 0, 0] },
+  { id: 'barcarolle', name: 'Barcarolle', feel: 'Rocking on dark water', beats: [1, 0, 0, 1, 0, 0] },
+  { id: 'storm', name: 'Storm', feel: 'Fast, in fours', beats: [1, 0, 0, 0, 1, 0, 0, 0] },
+  { id: 'overture', name: 'Overture', feel: 'One idea that keeps growing', beats: [1, 0, 1, 0] },
+]
 const STYLES = [
   { id: 'folk', name: 'Folk', feel: 'A theme, its answer, and a higher turn', dances: FOLK_DANCES },
   { id: 'baroque', name: 'Baroque', feel: 'Two voices in one line, through several keys', dances: BAROQUE_DANCES },
+  { id: 'opera', name: 'Opera', feel: 'Quiet suspense, then dramatic uprisings', dances: SCENES },
   { id: 'plain', name: 'Plain', feel: 'A few simple rules', dances: FOLK_DANCES.slice(0, 5) },
 ]
 // For starting with empty bars. The rest are in 4/4.
-const METRES: Record<string, [number, number]> = { waltz: [3, 4], sarabande: [3, 4], jig: [6, 8], lullaby: [6, 8], slipjig: [9, 8] }
+const METRES: Record<string, [number, number]> = { waltz: [3, 4], sarabande: [3, 4], lament: [3, 4], barcarolle: [6, 8], jig: [6, 8], lullaby: [6, 8], slipjig: [9, 8] }
 const TONICS = ['C', 'D', 'E', 'F', 'G', 'A', 'Bb']
 const MODES: { id: Mode; feel: string }[] = [
   { id: 'major', feel: 'bright' },
@@ -50,10 +58,10 @@ const dance = ref('jig')
 const tonic = ref('A')
 const mode = ref<Mode>('minor')
 const dances = computed(() => STYLES.find((s) => s.id === style.value)!.dances)
-const modes = computed(() => (style.value === 'baroque' ? MODES.filter((m) => m.id === 'major' || m.id === 'minor') : MODES))
+const modes = computed(() => (style.value === 'baroque' || style.value === 'opera' ? MODES.filter((m) => m.id === 'major' || m.id === 'minor') : MODES))
 // Keep the choices on the page true when a style doesn't have the one that was picked.
 watch(style, () => {
-  if (!dances.value.some((d) => d.id === dance.value)) dance.value = 'jig'
+  if (!dances.value.some((d) => d.id === dance.value)) dance.value = dances.value[0]!.id
   if (!modes.value.some((m) => m.id === mode.value)) mode.value = mode.value === 'dorian' ? 'minor' : 'major'
 })
 const busy = ref(55)
@@ -172,7 +180,7 @@ const isOn = (key: string) => current.value === key && (player.state.playing || 
           </div>
         </div>
         <div class="field">
-          <span id="dance-name">Dance</span>
+          <span id="dance-name">{{ style === 'opera' ? 'Scene' : 'Dance' }}</span>
           <div class="dances" role="group" aria-labelledby="dance-name">
             <button v-for="d in dances" :key="d.id" type="button" class="choice dance" :aria-pressed="dance === d.id" @click="dance = d.id">
               <b>{{ d.name }}</b>
@@ -204,9 +212,9 @@ const isOn = (key: string) => current.value === key && (player.state.playing || 
           </div>
         </div>
         <div v-if="style !== 'plain'" class="field">
-          <label for="contrast">Light and shade</label>
+          <label for="contrast">{{ style === 'opera' ? 'Tension' : 'Light and shade' }}</label>
           <div class="slider">
-            <span>Even</span>
+            <span>{{ style === 'opera' ? 'Subtle' : 'Even' }}</span>
             <input id="contrast" v-model.number="contrast" type="range" min="0" max="100" />
             <span>Dramatic</span>
           </div>

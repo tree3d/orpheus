@@ -33,7 +33,8 @@ const failure = ref('')
 const rows = computed(() => rowsOf(props.room.bars, perRow.value))
 // A second voice hangs its stems below the staff.
 const tabTop = computed(() => (props.room.under.length ? 126 : 84))
-const rowHeight = computed(() => tabTop.value + TOP + 40 + props.instrument.strings.length * 13)
+const LOUDNESS = 26
+const rowHeight = computed(() => tabTop.value + TOP + 40 + props.instrument.strings.length * 13 + (props.room.tune.dynamics ? LOUDNESS : 0))
 
 const LENGTHS: Record<number, string> = { 1: 'w', 2: 'h', 4: 'q', 8: '8', 16: '16', 32: '32' }
 /** The major key with each signature, from seven flats to seven sharps. */
@@ -238,6 +239,13 @@ useEveryFrame(() => {
               :style="{ left: `${xAt(drawn[bar]!, chord.at)}px` }"
               >{{ chordName(chord.symbol) }}</span
             >
+            <BarLoudness
+              v-if="room.tune.dynamics"
+              class="loudness"
+              :bar="room.bars[bar]!"
+              :place="(at) => ((xAt(drawn[bar]!, at) - drawn[bar]!.left) / drawn[bar]!.width) * 100"
+              :style="{ left: `${drawn[bar]!.left}px`, width: `${drawn[bar]!.width}px` }"
+            />
           </template>
         </template>
         <div class="ink" aria-hidden="true" />
@@ -289,6 +297,12 @@ useEveryFrame(() => {
   position: absolute;
   top: -3px;
   font-weight: 700;
+  pointer-events: none;
+}
+
+.loudness {
+  position: absolute;
+  bottom: 6px;
   pointer-events: none;
 }
 
